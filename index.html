@@ -2,8 +2,18 @@
 <html lang="vi" class="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Personal Life Hub — Ứng dụng Quản lý Cá nhân</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Quangnx Hub — Không gian Quản lý Cá nhân</title>
+  <!-- PWA Fullscreen Standalone Meta Tags -->
+  <meta name="application-name" content="Quangnx Hub" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Quangnx Hub" />
+  <meta name="theme-color" content="#4f46e5" id="meta-theme-color" />
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -71,6 +81,12 @@
       border-width: 0 7px 7px 0;
       border-color: transparent #f97316 transparent transparent;
     }
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen overflow-x-hidden transition-colors duration-200">
@@ -83,12 +99,25 @@
       <!-- Brand Header -->
       <div class="flex items-center justify-between px-5 py-5 border-b border-slate-100 dark:border-slate-800">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
-            <i data-lucide="layers" class="w-5 h-5"></i>
+          <div class="w-10 h-10 rounded-xl shadow-md shadow-indigo-500/25 shrink-0 overflow-hidden">
+            <svg viewBox="0 0 64 64" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Quangnx Hub Logo">
+              <defs>
+                <linearGradient id="qnx-grad-desk" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#4f46e5" />
+                  <stop offset="55%" stop-color="#6366f1" />
+                  <stop offset="100%" stop-color="#10b981" />
+                </linearGradient>
+              </defs>
+              <rect width="64" height="64" rx="16" fill="url(#qnx-grad-desk)" />
+              <circle cx="32" cy="30" r="15" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+              <path d="M36 35 L47 46" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+              <circle cx="32" cy="30" r="4" fill="#fbbf24" />
+              <circle cx="48" cy="16" r="3" fill="#a7f3d0" />
+            </svg>
           </div>
           <div>
-            <h1 class="font-bold text-base tracking-tight leading-tight">Personal Hub</h1>
-            <p class="text-xs text-slate-400 dark:text-slate-500">Không gian cá nhân</p>
+            <h1 class="font-extrabold text-base tracking-tight leading-tight">Quangnx Hub</h1>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500">Personal Workspace</p>
           </div>
         </div>
         <button onclick="toggleDarkMode()" title="Đổi giao diện Sáng / Tối" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
@@ -160,12 +189,25 @@
     </aside>
 
     <!-- Mobile Top Header -->
-    <header class="md:hidden sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+    <header class="md:hidden sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 safe-top pb-2.5 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-          <i data-lucide="layers" class="w-4 h-4"></i>
+        <div class="w-8 h-8 rounded-xl shadow-xs shadow-indigo-500/25 shrink-0 overflow-hidden">
+          <svg viewBox="0 0 64 64" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Quangnx Hub Logo">
+            <defs>
+              <linearGradient id="qnx-grad-mob" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4f46e5" />
+                <stop offset="55%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#10b981" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#qnx-grad-mob)" />
+            <circle cx="32" cy="30" r="15" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+            <path d="M36 35 L47 46" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+            <circle cx="32" cy="30" r="4" fill="#fbbf24" />
+            <circle cx="48" cy="16" r="3" fill="#a7f3d0" />
+          </svg>
         </div>
-        <span class="font-bold text-base">Personal Hub</span>
+        <span class="font-extrabold text-base tracking-tight">Quangnx Hub</span>
       </div>
       <div class="flex items-center gap-1.5">
         <button
@@ -175,9 +217,6 @@
         >
           <span id="mobile-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
           <span id="mobile-sync-label">Live</span>
-        </button>
-        <button onclick="confirmResetDemo()" title="Reset dữ liệu mẫu" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
         </button>
         <button onclick="toggleDarkMode()" title="Đổi giao diện" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
@@ -194,7 +233,7 @@
     </main>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 grid grid-cols-5 gap-0.5" id="mobile-nav">
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 pt-1.5 safe-bottom grid grid-cols-5 gap-0.5" id="mobile-nav">
       <button data-tab="overview" onclick="switchTab('overview')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
         <i data-lucide="layout-grid" class="w-4 h-4 mb-0.5"></i>
         <span>Tổng quan</span>
@@ -959,7 +998,7 @@
                 id="sync-vault-input"
                 type="text"
                 value="${escapeHTML(activeSyncVaultId)}"
-                placeholder="VD: hoang-hub-2026"
+                placeholder="VD: quangnx-hub-2026"
                 class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold focus:outline-none"
               />
               <button type="button" onclick="switchSyncVault()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
@@ -1038,7 +1077,7 @@
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
       const dlAnchor = document.createElement('a');
       dlAnchor.setAttribute('href', dataStr);
-      dlAnchor.setAttribute('download', `personal_hub_backup_${getTodayStr()}.json`);
+      dlAnchor.setAttribute('download', `quangnx_hub_backup_${getTodayStr()}.json`);
       document.body.appendChild(dlAnchor);
       dlAnchor.click();
       dlAnchor.remove();
@@ -1058,7 +1097,7 @@
             renderApp();
             showToast('Đã khôi phục dữ liệu từ file JSON & lưu Cloud!', 'success');
           } else {
-            showToast('File JSON không đúng định dạng Personal Hub', 'error');
+            showToast('File JSON không đúng định dạng Quangnx Hub', 'error');
           }
         } catch (err) {
           showToast('Không thể đọc file JSON', 'error');
@@ -1138,10 +1177,13 @@
 
     function applyDarkModeClass() {
       const htmlEl = document.documentElement;
+      const metaTheme = document.getElementById('meta-theme-color');
       if (state.darkMode) {
         htmlEl.classList.add('dark');
+        if (metaTheme) metaTheme.setAttribute('content', '#0f172a');
       } else {
         htmlEl.classList.remove('dark');
+        if (metaTheme) metaTheme.setAttribute('content', '#4f46e5');
       }
     }
 
@@ -4002,14 +4044,121 @@
       logWishlistToFinance,
     });
 
+    // =========================================================================
+    // 11. PWA STANDALONE FULLSCREEN & CUSTOM "QUANGNX HUB" ICON GENERATOR
+    // =========================================================================
+    function drawQuangnxHubIconCanvas(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      const radius = Math.round(size * 0.24);
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#4f46e5');
+      grad.addColorStop(0.55, '#6366f1');
+      grad.addColorStop(1, '#10b981');
+
+      ctx.beginPath();
+      ctx.moveTo(radius, 0);
+      ctx.lineTo(size - radius, 0);
+      ctx.quadraticCurveTo(size, 0, size, radius);
+      ctx.lineTo(size, size - radius);
+      ctx.quadraticCurveTo(size, size, size - radius, size);
+      ctx.lineTo(radius, size);
+      ctx.quadraticCurveTo(0, size, 0, size - radius);
+      ctx.lineTo(0, radius);
+      ctx.quadraticCurveTo(0, 0, radius, 0);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      const cx = size * 0.5;
+      const cy = size * 0.47;
+      const r = size * 0.235;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, size * 0.086);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(size * 0.56, size * 0.55);
+      ctx.lineTo(size * 0.74, size * 0.72);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, size * 0.086);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.062, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(size * 0.75, size * 0.25, size * 0.047, 0, Math.PI * 2);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fill();
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function initPwaBrandingAndManifest() {
+      try {
+        const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="55%" stop-color="#6366f1"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><circle cx="32" cy="30" r="15" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><path d="M36 35 L47 46" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><circle cx="32" cy="30" r="4" fill="#fbbf24"/><circle cx="48" cy="16" r="3" fill="#a7f3d0"/></svg>`;
+        const faviconEl = document.getElementById('pwa-favicon');
+        if (faviconEl) {
+          faviconEl.setAttribute('href', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup));
+        }
+
+        const icon180 = drawQuangnxHubIconCanvas(180);
+        const icon192 = drawQuangnxHubIconCanvas(192);
+        const icon512 = drawQuangnxHubIconCanvas(512);
+
+        const appleIconEl = document.getElementById('pwa-apple-icon');
+        if (appleIconEl && icon180) {
+          appleIconEl.setAttribute('href', icon180);
+        }
+
+        const startUrl = window.location.href.split('#')[0];
+        const manifestObj = {
+          name: 'Quangnx Hub',
+          short_name: 'Quangnx Hub',
+          description: 'Không gian quản lý công việc, lịch tuần, thói quen và tài chính cá nhân',
+          start_url: startUrl,
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#f8fafc',
+          theme_color: '#4f46e5',
+          icons: [
+            icon192 ? { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' } : null,
+            icon512 ? { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' } : null,
+          ].filter(Boolean),
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestEl = document.getElementById('pwa-manifest');
+        if (manifestEl) {
+          manifestEl.setAttribute('href', manifestUrl);
+        }
+      } catch (err) {
+        console.warn('PWA manifest setup warning:', err);
+      }
+    }
+
     function bootApp() {
       applyDarkModeClass();
       renderApp();
+      initPwaBrandingAndManifest();
       initCloudSync();
     }
 
     if (document.readyState === 'loading') {
-      window.addEventListener('DOMContentLoaded', bootApp);
+      document.addEventListener('DOMContentLoaded', bootApp);
     } else {
       bootApp();
     }
