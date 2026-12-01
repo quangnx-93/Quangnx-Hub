@@ -132,15 +132,16 @@
         </button>
       </nav>
 
-      <!-- Sidebar Footer: Cloud Sync & Data Utilities -->
+      <!-- Sidebar Footer: Live Cloud Status & Data Utilities -->
       <div class="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
         <button
           onclick="openCloudSyncModal()"
+          title="Xem trạng thái tự động lưu Cloud"
           class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition text-xs"
         >
           <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
             <span id="desktop-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="desktop-sync-label">Đồng bộ Cloud</span>
+            <span id="desktop-sync-label">Cloud Realtime</span>
           </span>
           <i data-lucide="cloud" class="w-3.5 h-3.5 text-slate-400"></i>
         </button>
@@ -169,11 +170,11 @@
       <div class="flex items-center gap-1.5">
         <button
           onclick="openCloudSyncModal()"
-          title="Trạng thái đồng bộ Cloud"
+          title="Trạng thái tự động lưu Cloud"
           class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
         >
           <span id="mobile-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <span id="mobile-sync-label">Sync</span>
+          <span id="mobile-sync-label">Live</span>
         </button>
         <button onclick="confirmResetDemo()" title="Reset dữ liệu mẫu" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
@@ -233,7 +234,9 @@
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // 0. GITHUB PAGES SELF-HOST CONFIG (Dán firebaseConfig của bạn vào đây khi đưa lên GitHub)
+    // 0. GITHUB PAGES SELF-HOST CONFIG
+    // Dán firebaseConfig của bạn và đặt tên kho dữ liệu riêng (DEFAULT_SYNC_VAULT)
+    // để mọi thiết bị (Điện thoại, Laptop) mở link là tự động đồng bộ realtime!
     // =========================================================================
     const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDJm9-t-9bs5AKVA_0psJanNdZL7M7M_qM",
@@ -244,6 +247,7 @@
   appId: "1:291842426314:web:bea30a9e6f12ce3270bb33",
   measurementId: "G-MTF5H68MF4"
 };
+    const DEFAULT_SYNC_VAULT = 'quangnx-hub';
 
     // =========================================================================
     // 1. DATE, FORMATTING & COLOR CONSTANTS / HELPERS
@@ -295,6 +299,12 @@
       },
     };
 
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
     function toLocalDateStr(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -322,8 +332,7 @@
       const now = new Date();
       const day = now.getDay();
       const diffToMon = day === 0 ? -6 : 1 - day;
-      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon + offsetWeeks * 7);
-      return mon;
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon + offsetWeeks * 7);
     }
 
     function getWeekDates(offsetWeeks = 0) {
@@ -700,7 +709,7 @@
     let db = null;
     let auth = null;
     let currentUser = null;
-    let activeSyncVaultId = '';
+    let activeSyncVaultId = DEFAULT_SYNC_VAULT || '';
     let unsubscribeSnapshot = null;
     let isApplyingRemoteSnapshot = false;
     let syncStatus = {
@@ -716,6 +725,8 @@
         const match = hash.match(/vault=([a-zA-Z0-9_-]{3,48})/);
         if (match && match[1]) {
           activeSyncVaultId = match[1];
+        } else if (DEFAULT_SYNC_VAULT) {
+          activeSyncVaultId = DEFAULT_SYNC_VAULT;
         }
       } catch (e) {
         console.warn('Hash parse skipped:', e);
@@ -741,20 +752,20 @@
       const mLabel = document.getElementById('mobile-sync-label');
 
       let dotColor = 'bg-amber-400';
-      let desktopText = 'Đồng bộ Cloud';
-      let mobileText = 'Sync';
+      let desktopText = 'Chưa cấu hình Cloud';
+      let mobileText = 'Local';
 
       if (syncStatus.syncing) {
         dotColor = 'bg-sky-400 animate-pulse';
-        desktopText = 'Đang đồng bộ...';
-        mobileText = 'Syncing';
+        desktopText = 'Đang lưu Cloud...';
+        mobileText = 'Saving';
       } else if (syncStatus.connected) {
         dotColor = 'bg-emerald-500';
-        desktopText = activeSyncVaultId ? `Sync: ${activeSyncVaultId}` : 'Cloud đã bật';
-        mobileText = 'Synced';
+        desktopText = 'Đã lưu Cloud ✓';
+        mobileText = 'Live ✓';
       } else if (syncStatus.error) {
         dotColor = 'bg-rose-500';
-        desktopText = 'Lỗi đồng bộ';
+        desktopText = 'Lỗi kết nối Cloud';
         mobileText = 'Lỗi';
       }
 
@@ -899,7 +910,6 @@
     }
 
     function openCloudSyncModal() {
-      const uidDisplay = currentUser ? currentUser.uid : 'Chưa kết nối Firebase';
       const hasConfig = Boolean(db && currentUser);
 
       openModal(
@@ -911,12 +921,12 @@
                 <i data-lucide="cloud" class="w-5 h-5"></i>
               </div>
               <div>
-                <h3 class="font-bold text-base sm:text-lg">Đồng bộ Cloud & Thiết bị</h3>
+                <h3 class="font-bold text-base sm:text-lg">Tự động lưu & Đồng bộ Realtime</h3>
                 <p class="text-[11px] text-slate-400">
                   ${
                     hasConfig
-                      ? `Đã kết nối Realtime ${syncStatus.lastSyncedAt ? '• Cập nhật lúc ' + syncStatus.lastSyncedAt : ''}`
-                      : 'Chưa cấu hình Firebase (đang chạy tạm trên bộ nhớ)'
+                      ? `Đang hoạt động tự động ${syncStatus.lastSyncedAt ? '• Lưu gần nhất lúc ' + syncStatus.lastSyncedAt : ''}`
+                      : 'Chưa gắn firebaseConfig (đang chạy tạm trên bộ nhớ)'
                   }
                 </p>
               </div>
@@ -926,29 +936,23 @@
             </button>
           </div>
 
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase text-slate-400">User ID thiết bị này</span>
-              ${
-                currentUser
-                  ? `<button type="button" onclick="copyTextToClipboard('${escapeHTML(uidDisplay)}')" class="text-[11px] font-semibold text-indigo-600 hover:underline">Copy ID</button>`
-                  : ''
-              }
+          <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 text-xs text-slate-700 dark:text-slate-200 space-y-1.5 leading-relaxed">
+            <div class="font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Bạn không cần bấm nút đồng bộ thủ công!</span>
             </div>
-            <div class="text-xs font-mono break-all text-slate-700 dark:text-slate-200 select-all">${escapeHTML(uidDisplay)}</div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300">
+              Mọi thao tác tick task, nhập tiền, check habit đều <strong>tự động lưu ngay lập tức</strong>. Khi bạn mở cùng đường link GitHub Pages trên Điện thoại và Laptop, dữ liệu tự động đồng bộ 2 chiều theo thời gian thực.
+            </p>
           </div>
 
-          <div class="p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2.5">
+          <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Đồng bộ Điện thoại ↔ Laptop</span>
-              ${
-                activeSyncVaultId
-                  ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Đang bật</span>`
-                  : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Chế độ 1 máy</span>`
-              }
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Tên kho dữ liệu chung (Vault ID)</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">Tự động nhận diện</span>
             </div>
-            <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-              Nhập cùng một <strong>Mã đồng bộ (Sync Code)</strong> trên cả điện thoại và laptop để dữ liệu tự động cập nhật 2 chiều ngay lập tức.
+            <p class="text-[11px] text-slate-500">
+              Mọi thiết bị dùng chung tên kho này sẽ tự động đồng bộ với nhau (bạn có thể đặt tên bí mật trong file <code class="px-1 bg-slate-100 dark:bg-slate-800 rounded">index.html</code> ở biến <code class="px-1 bg-slate-100 dark:bg-slate-800 rounded">DEFAULT_SYNC_VAULT</code>):
             </p>
             <div class="flex items-center gap-2">
               <input
@@ -956,41 +960,20 @@
                 type="text"
                 value="${escapeHTML(activeSyncVaultId)}"
                 placeholder="VD: hoang-hub-2026"
-                class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold focus:outline-none"
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold focus:outline-none"
               />
-              <button
-                type="button"
-                onclick="document.getElementById('sync-vault-input').value = 'hub-' + Math.random().toString(36).slice(2, 10)"
-                class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold shrink-0"
-              >
-                Tạo mã
+              <button type="button" onclick="switchSyncVault()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+                Áp dụng
               </button>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              ${
-                activeSyncVaultId
-                  ? `<button type="button" onclick="disconnectSyncVault()" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600">Ngắt đồng bộ nhóm</button>`
-                  : `<span></span>`
-              }
-              <div class="flex items-center gap-2">
-                ${
-                  activeSyncVaultId
-                    ? `<button type="button" onclick="copyTextToClipboard('${escapeHTML(window.location.origin + window.location.pathname + '#vault=' + activeSyncVaultId)}')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">Copy Link Sync</button>`
-                    : ''
-                }
-                <button type="button" onclick="switchSyncVault()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
-                  Kết nối mã này
-                </button>
-              </div>
             </div>
           </div>
 
           ${
             !hasConfig
-              ? `<div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-                  <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Kết nối Firebase riêng (khi host trên GitHub Pages)</div>
-                  <p class="text-[11px] text-slate-500">Dán đối tượng JSON <code class="px-1 bg-slate-100 dark:bg-slate-800 rounded">firebaseConfig</code> từ Firebase Console của bạn:</p>
-                  <textarea id="custom-fb-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono"></textarea>
+              ? `<div class="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2">
+                  <div class="text-xs font-bold text-amber-800 dark:text-amber-300">Kết nối Firebase để bật lưu trữ Online</div>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-400">Dán đối tượng JSON <code class="px-1 bg-white dark:bg-slate-800 rounded">firebaseConfig</code> từ Firebase Console của bạn:</p>
+                  <textarea id="custom-fb-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-mono"></textarea>
                   <div class="flex justify-end">
                     <button type="button" onclick="applyCustomFirebaseConfig()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Kết nối Firebase</button>
                   </div>
@@ -1019,7 +1002,7 @@
       if (!inp) return;
       const sanitized = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
       if (sanitized.length < 3) {
-        showToast('Mã đồng bộ cần ít nhất 3 ký tự (chữ, số, gạch ngang)', 'error');
+        showToast('Tên kho dữ liệu cần ít nhất 3 ký tự', 'error');
         return;
       }
       activeSyncVaultId = sanitized;
@@ -1030,25 +1013,12 @@
       if (db && currentUser) {
         attachFirestoreListener();
         closeModal();
-        showToast(`Đã kết nối kho đồng bộ: ${sanitized}`, 'success');
+        showToast(`Đang đồng bộ với kho: ${sanitized}`, 'success');
       } else {
         updateSyncIndicators();
         closeModal();
-        showToast('Đã đặt mã đồng bộ (cần cấu hình Firebase để đồng bộ online)', 'info');
+        showToast('Đã cập nhật tên kho (cần gắn firebaseConfig để lưu online)', 'info');
       }
-    }
-
-    function disconnectSyncVault() {
-      activeSyncVaultId = '';
-      try {
-        window.location.hash = '';
-      } catch (e) {}
-      if (db && currentUser) {
-        attachFirestoreListener();
-      }
-      updateSyncIndicators();
-      closeModal();
-      showToast('Đã chuyển về kho riêng tư của thiết bị này', 'info');
     }
 
     async function applyCustomFirebaseConfig() {
@@ -1058,7 +1028,7 @@
         const parsed = JSON.parse(ta.value.trim());
         await initCloudSync(parsed);
         closeModal();
-        showToast('Đã kết nối Firebase Cloud thành công!', 'success');
+        showToast('Đã bật tự động lưu & đồng bộ Cloud!', 'success');
       } catch (err) {
         showToast('JSON cấu hình Firebase không hợp lệ', 'error');
       }
@@ -1086,7 +1056,7 @@
             saveState();
             closeModal();
             renderApp();
-            showToast('Đã khôi phục dữ liệu từ file JSON & đồng bộ Cloud!', 'success');
+            showToast('Đã khôi phục dữ liệu từ file JSON & lưu Cloud!', 'success');
           } else {
             showToast('File JSON không đúng định dạng Personal Hub', 'error');
           }
@@ -1095,16 +1065,6 @@
         }
       };
       reader.readAsText(input.files[0]);
-    }
-
-    function copyTextToClipboard(text) {
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      temp.remove();
-      showToast('Đã sao chép vào bộ nhớ tạm 📋', 'success');
     }
 
     function confirmResetDemo() {
@@ -1149,7 +1109,7 @@
       box.className = `bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden animate-fade-in`;
       box.innerHTML = html;
       container.classList.remove('hidden');
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function closeModal() {
@@ -1189,7 +1149,7 @@
       state.darkMode = !state.darkMode;
       applyDarkModeClass();
       saveState();
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function switchTab(tabName) {
@@ -1248,7 +1208,6 @@
 
       return `
         <div class="min-h-[calc(100vh-7rem)] flex flex-col justify-between gap-6 animate-fade-in">
-          <!-- Centered Hero Focus Header & Big Reminder Cards -->
           <div class="pt-2 sm:pt-6 pb-2 flex flex-col items-center text-center">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-xs font-bold tracking-wide uppercase mb-2">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
@@ -1258,7 +1217,6 @@
               Tập trung trong ngày
             </h2>
 
-            <!-- Prominent Center Reminder Cards -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 w-full max-w-2xl">
               <button
                 onclick="switchTab('tasks')"
@@ -1300,9 +1258,7 @@
             </div>
           </div>
 
-          <!-- Lower Split Action Area: Tasks & Habits Check-in -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch pb-2">
-            <!-- Left: Priority & Today Tasks -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col">
               <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div class="flex items-center gap-2">
@@ -1353,7 +1309,6 @@
               </div>
             </div>
 
-            <!-- Right: Today Habits Check-in -->
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col">
               <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div class="flex items-center gap-2">
@@ -1415,7 +1370,7 @@
     }
 
     // =========================================================================
-    // 5. MODULE 1: TASKS (EXPANDED 2-COLUMN VIEW + COMPACT CORNER ADD BUTTON)
+    // 5. MODULE 1: TASKS
     // =========================================================================
     function renderTasks() {
       const today = getTodayStr();
@@ -1495,7 +1450,6 @@
 
       return `
         <div class="space-y-5 animate-fade-in">
-          <!-- Top Bar -->
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
@@ -1519,9 +1473,7 @@
             </button>
           </div>
 
-          <!-- 2-Column Split Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <!-- Left Column: Today & Priority -->
             <div class="bg-slate-100/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3">
               <div class="flex items-center justify-between px-1">
                 <div class="flex items-center gap-2">
@@ -1541,7 +1493,6 @@
               </div>
             </div>
 
-            <!-- Right Column: Other Tasks -->
             <div class="bg-slate-100/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3">
               <div class="flex items-center justify-between px-1">
                 <div class="flex items-center gap-2">
@@ -1562,7 +1513,6 @@
             </div>
           </div>
 
-          <!-- Collapsible Completed Tasks Section -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
             <div class="px-4 py-3 flex items-center justify-between">
               <button
@@ -1818,7 +1768,6 @@
 
       return `
         <div class="space-y-4 animate-fade-in">
-          <!-- Header & Actions -->
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -1831,7 +1780,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <!-- Week Navigation -->
               <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
                 <button onclick="changeScheduleWeek(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                   <i data-lucide="chevron-left" class="w-4 h-4"></i>
@@ -1844,7 +1792,6 @@
                 </button>
               </div>
 
-              <!-- Filters -->
               <button
                 onclick="toggleScheduleHideWeekend()"
                 class="px-3 py-2 rounded-xl text-xs font-semibold border transition ${
@@ -1888,7 +1835,6 @@
             </div>
           </div>
 
-          <!-- Weekly Columns Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 ${state.scheduleHideWeekend ? 'lg:grid-cols-5' : 'lg:grid-cols-7'} gap-3">
             ${visibleDates
               .map((d) => {
@@ -1904,7 +1850,6 @@
                   <div class="bg-white dark:bg-slate-900 border ${
                     isToday ? 'border-blue-400 ring-2 ring-blue-500/15' : 'border-slate-200/80 dark:border-slate-800'
                   } rounded-2xl flex flex-col min-h-[280px]">
-                    <!-- Day Header -->
                     <div class="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${
                       isToday ? 'bg-blue-50/70 dark:bg-blue-950/40 rounded-t-2xl' : ''
                     }">
@@ -1919,9 +1864,7 @@
                       </span>
                     </div>
 
-                    <!-- Day Body -->
                     <div class="p-2.5 space-y-3 flex-1">
-                      <!-- Completed on this day -->
                       <div class="space-y-1.5">
                         <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                           ✓ Đã hoàn thành
@@ -1951,7 +1894,6 @@
                         }
                       </div>
 
-                      <!-- Planned / Pending on this day -->
                       ${
                         plannedOnDay.length > 0
                           ? `<div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1971,13 +1913,13 @@
                                   </div>
                                 `
                                 )
-                                .join('')}
+                                .join('')
+                            }
                             </div>`
                           : ''
                       }
                     </div>
 
-                    <!-- Quick Log Button -->
                     <div class="p-2 border-t border-slate-100 dark:border-slate-800">
                       <button
                         onclick="openQuickWorkLogModal('${d.dateStr}')"
@@ -2253,16 +2195,31 @@
       );
     }
 
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return Promise.resolve();
+    }
+
     function copyWeeklyReportText() {
       const ta = document.getElementById('weekly-report-textarea');
       if (!ta) return;
-      ta.select();
-      document.execCommand('copy');
-      showToast('Đã copy báo cáo tuần vào bộ nhớ tạm 📋', 'success');
+      copyTextToClipboard(ta.value).then(() => {
+        showToast('Đã copy báo cáo tuần vào bộ nhớ tạm 📋', 'success');
+      });
     }
 
     // =========================================================================
-    // 7. MODULE 2: FINANCE (ADAPTIVE DUAL-VIEW: VERTICAL MOBILE + 15-COL DESKTOP)
+    // 7. MODULE 2: FINANCE
     // =========================================================================
     function getCategoryYearValues(cat, year) {
       if (!cat.values) cat.values = {};
@@ -2626,7 +2583,6 @@
               `;
             }).join('')}
           </div>
-          <!-- TOTAL & AVG FOOTER -->
           <div class="bg-slate-800 text-white px-3 py-2 text-xs font-extrabold tabular-nums space-y-1">
             <div class="grid grid-cols-4">
               <div>TOTAL</div>
@@ -2676,7 +2632,6 @@
 
       return `
         <div class="space-y-4 animate-fade-in">
-          <!-- Compact Toolbar & Summary KPIs -->
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
               <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
@@ -2689,7 +2644,6 @@
                 </button>
               </div>
 
-              <!-- Quick Yearly KPI Pills -->
               <div class="hidden sm:flex items-center gap-2 text-xs tabular-nums">
                 <span class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
                   Thu năm: ${formatNumberPlain(summary.incomeStats.total, true)}
@@ -2701,7 +2655,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              <!-- Compact Wish-list Trigger Button inside Finance -->
               <button
                 onclick="switchTab('wishlist')"
                 class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 text-xs font-bold transition"
@@ -2711,7 +2664,6 @@
                 <span class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px]">${wishPendingCount}</span>
               </button>
 
-              <!-- Mobile View Mode Toggle -->
               <button
                 onclick="toggleMobileFinanceViewMode()"
                 class="md:hidden px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
@@ -2756,7 +2708,6 @@
 
           ${state.financeShowChart ? renderYearBarChart() : ''}
 
-          <!-- Adaptive View: Mobile Vertical vs Desktop 15-Col Matrix -->
           <div class="md:hidden">
             ${state.mobileFinanceViewMode === 'vertical' ? renderMobileVerticalTable() : renderDesktopMatrix()}
           </div>
@@ -3132,7 +3083,7 @@
     }
 
     // =========================================================================
-    // 8. MODULE 3: HABITS (COMPACT WEEK GRID + FULL NAME + POPUP SUMMARY)
+    // 8. MODULE 3: HABITS
     // =========================================================================
     function isHabitCompletedOnDate(habit, dateStr) {
       const val = Number(habit.logs?.[dateStr] || 0);
@@ -3151,7 +3102,6 @@
           ontouchend="handleHabitTouchEnd(event)"
           class="space-y-3 animate-fade-in"
         >
-          <!-- Top Bar -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -3183,7 +3133,6 @@
             </div>
           </div>
 
-          <!-- Compact Weekly Tracking Card -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200/70 dark:border-slate-800">
               <div class="flex-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
@@ -3549,7 +3498,6 @@
       openModal(
         `
         <div class="p-5 sm:p-6 max-h-[90vh] overflow-y-auto space-y-5">
-          <!-- Header -->
           <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div class="flex items-center gap-2.5">
               <span class="w-3 h-3 rounded-full ${c.dot} shrink-0"></span>
@@ -3566,7 +3514,6 @@
             </button>
           </div>
 
-          <!-- Month Calendar Grid (7 Columns: T2 -> CN) -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
@@ -3622,7 +3569,6 @@
             </div>
           </div>
 
-          <!-- Yearly Bar Chart (Jan -> Dec) -->
           <div class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div class="flex items-center justify-between">
               <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
@@ -3687,7 +3633,7 @@
     }
 
     // =========================================================================
-    // 9. MODULE 4: WISH-LIST (ACCESSED VIA BUTTON INSIDE FINANCE, 2-COL MOBILE)
+    // 9. MODULE 4: WISH-LIST
     // =========================================================================
     function renderWishlist() {
       let items = [...state.wishlist];
@@ -3709,7 +3655,6 @@
 
       return `
         <div class="space-y-4 animate-fade-in">
-          <!-- Header with Back to Finance -->
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2.5">
               <button
@@ -3754,7 +3699,6 @@
             </div>
           </div>
 
-          <!-- 2-Column Grid on Mobile, 3-4 Columns on Desktop -->
           ${
             items.length === 0
               ? `<div class="py-16 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
@@ -3982,7 +3926,7 @@
 
       updateNavBadges();
       updateSyncIndicators();
-      lucide.createIcons();
+      refreshIcons();
     }
 
     Object.assign(window, {
@@ -3995,7 +3939,6 @@
       resetDemoState,
       openCloudSyncModal,
       switchSyncVault,
-      disconnectSyncVault,
       applyCustomFirebaseConfig,
       copyTextToClipboard,
       openAddTaskModal,
@@ -4059,11 +4002,17 @@
       logWishlistToFinance,
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function bootApp() {
       applyDarkModeClass();
       renderApp();
       initCloudSync();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
   </script>
 </body>
 </html>
