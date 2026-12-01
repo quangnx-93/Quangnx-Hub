@@ -1,0 +1,4069 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Life Hub — Ứng dụng Quản lý Cá nhân</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+    .finance-sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .cell-note-triangle {
+      position: relative;
+    }
+    .cell-note-triangle::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 7px 7px 0;
+      border-color: transparent #f97316 transparent transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen overflow-x-hidden transition-colors duration-200">
+
+  <!-- Main App Shell -->
+  <div class="flex min-h-screen flex-col md:flex-row">
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30">
+      <!-- Brand Header -->
+      <div class="flex items-center justify-between px-5 py-5 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-base tracking-tight leading-tight">Personal Hub</h1>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Không gian cá nhân</p>
+          </div>
+        </div>
+        <button onclick="toggleDarkMode()" title="Đổi giao diện Sáng / Tối" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 px-3 py-4 space-y-1.5" id="desktop-nav">
+        <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Tổng quan hôm nay</span>
+        </button>
+        <button data-tab="tasks" onclick="switchTab('tasks')" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-indigo-500"></i>
+            <span>Tasks (Công việc)</span>
+          </span>
+          <span id="badge-tasks" class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 font-semibold">0</span>
+        </button>
+        <button data-tab="schedule" onclick="switchTab('schedule')" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-blue-500"></i>
+            <span>Lịch tuần (Báo cáo)</span>
+          </span>
+          <span id="badge-schedule" class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300 font-semibold">0</span>
+        </button>
+        <button data-tab="habits" onclick="switchTab('habits')" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="flame" class="w-4 h-4 text-emerald-500"></i>
+            <span>Habits (Thói quen)</span>
+          </span>
+          <span id="badge-habits" class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300 font-semibold">0/0</span>
+        </button>
+        <button data-tab="finance" onclick="switchTab('finance')" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="wallet" class="w-4 h-4 text-teal-600"></i>
+            <span>Finance (Thu & Chi)</span>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer: Cloud Sync & Data Utilities -->
+      <div class="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+        <button
+          onclick="openCloudSyncModal()"
+          class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition text-xs"
+        >
+          <span class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+            <span id="desktop-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="desktop-sync-label">Đồng bộ Cloud</span>
+          </span>
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-slate-400"></i>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportData()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Sao lưu</span>
+          </button>
+          <button onclick="confirmResetDemo()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/50 text-slate-700 hover:text-rose-600 dark:text-slate-200 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset mẫu</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Top Header -->
+    <header class="md:hidden sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+        <span class="font-bold text-base">Personal Hub</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button
+          onclick="openCloudSyncModal()"
+          title="Trạng thái đồng bộ Cloud"
+          class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5"
+        >
+          <span id="mobile-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="mobile-sync-label">Sync</span>
+        </button>
+        <button onclick="confirmResetDemo()" title="Reset dữ liệu mẫu" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleDarkMode()" title="Đổi giao diện" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 md:pl-64 pb-24 md:pb-10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 transition-all duration-200" id="app-content">
+        <!-- Dynamic view rendered by JS -->
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 grid grid-cols-5 gap-0.5" id="mobile-nav">
+      <button data-tab="overview" onclick="switchTab('overview')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
+        <i data-lucide="layout-grid" class="w-4 h-4 mb-0.5"></i>
+        <span>Tổng quan</span>
+      </button>
+      <button data-tab="tasks" onclick="switchTab('tasks')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
+        <i data-lucide="check-circle-2" class="w-4 h-4 mb-0.5"></i>
+        <span>Tasks</span>
+      </button>
+      <button data-tab="schedule" onclick="switchTab('schedule')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
+        <i data-lucide="calendar-days" class="w-4 h-4 mb-0.5"></i>
+        <span>Lịch tuần</span>
+      </button>
+      <button data-tab="habits" onclick="switchTab('habits')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
+        <i data-lucide="flame" class="w-4 h-4 mb-0.5"></i>
+        <span>Habits</span>
+      </button>
+      <button data-tab="finance" onclick="switchTab('finance')" class="mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition">
+        <i data-lucide="wallet" class="w-4 h-4 mb-0.5"></i>
+        <span>Finance</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Reusable Modal Backdrop -->
+  <div id="modal-container" onclick="if(event.target === this) closeModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div id="modal-box" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+      <!-- Dynamic modal content -->
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 0. GITHUB PAGES SELF-HOST CONFIG (Dán firebaseConfig của bạn vào đây khi đưa lên GitHub)
+    // =========================================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDJm9-t-9bs5AKVA_0psJanNdZL7M7M_qM",
+  authDomain: "quangnx-hub.firebaseapp.com",
+  projectId: "quangnx-hub",
+  storageBucket: "quangnx-hub.firebasestorage.app",
+  messagingSenderId: "291842426314",
+  appId: "1:291842426314:web:bea30a9e6f12ce3270bb33",
+  measurementId: "G-MTF5H68MF4"
+};
+
+    // =========================================================================
+    // 1. DATE, FORMATTING & COLOR CONSTANTS / HELPERS
+    // =========================================================================
+    const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const DAY_LABELS_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const DAY_LABELS_FULL = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+
+    const HABIT_COLOR_MAP = {
+      emerald: {
+        dot: 'bg-emerald-500',
+        bg: 'bg-emerald-500',
+        softBg: 'bg-emerald-50 dark:bg-emerald-950/60',
+        text: 'text-emerald-600 dark:text-emerald-400',
+        border: 'border-emerald-500',
+        bar: 'bg-emerald-500',
+      },
+      blue: {
+        dot: 'bg-blue-500',
+        bg: 'bg-blue-500',
+        softBg: 'bg-blue-50 dark:bg-blue-950/60',
+        text: 'text-blue-600 dark:text-blue-400',
+        border: 'border-blue-500',
+        bar: 'bg-blue-500',
+      },
+      amber: {
+        dot: 'bg-amber-500',
+        bg: 'bg-amber-500',
+        softBg: 'bg-amber-50 dark:bg-amber-950/60',
+        text: 'text-amber-600 dark:text-amber-400',
+        border: 'border-amber-500',
+        bar: 'bg-amber-500',
+      },
+      violet: {
+        dot: 'bg-violet-500',
+        bg: 'bg-violet-500',
+        softBg: 'bg-violet-50 dark:bg-violet-950/60',
+        text: 'text-violet-600 dark:text-violet-400',
+        border: 'border-violet-500',
+        bar: 'bg-violet-500',
+      },
+      rose: {
+        dot: 'bg-rose-500',
+        bg: 'bg-rose-500',
+        softBg: 'bg-rose-50 dark:bg-rose-950/60',
+        text: 'text-rose-600 dark:text-rose-400',
+        border: 'border-rose-500',
+        bar: 'bg-rose-500',
+      },
+    };
+
+    function toLocalDateStr(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseLocalDate(str) {
+      if (!str) return new Date();
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function getTodayStr() {
+      return toLocalDateStr(new Date());
+    }
+
+    function addDaysToDateStr(dateStr, days) {
+      const dt = parseLocalDate(dateStr);
+      dt.setDate(dt.getDate() + days);
+      return toLocalDateStr(dt);
+    }
+
+    function getMondayOfWeek(offsetWeeks = 0) {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon + offsetWeeks * 7);
+      return mon;
+    }
+
+    function getWeekDates(offsetWeeks = 0) {
+      const mon = getMondayOfWeek(offsetWeeks);
+      const list = [];
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+        list.push({
+          dateStr: toLocalDateStr(dt),
+          dayShort: DAY_LABELS_SHORT[i],
+          dayFull: DAY_LABELS_FULL[i],
+          dayNum: dt.getDate(),
+          monthNum: dt.getMonth() + 1,
+          shortDate: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+        });
+      }
+      return list;
+    }
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '';
+      const [, m, d] = dateStr.split('-');
+      return `${d}/${m}`;
+    }
+
+    function formatCurrency(val, compact = false) {
+      const num = Number(val) || 0;
+      if (compact) {
+        if (Math.abs(num) >= 1000000) {
+          const m = num / 1000000;
+          return `${Number.isInteger(m) ? m : m.toFixed(2).replace(/\.?0+$/, '')}M`;
+        }
+        if (Math.abs(num) >= 1000) {
+          return `${Math.round(num / 1000)}K`;
+        }
+      }
+      return num.toLocaleString('vi-VN') + ' ₫';
+    }
+
+    function formatNumberPlain(val, compact = false) {
+      const num = Number(val) || 0;
+      if (num === 0) return '0';
+      if (compact) {
+        if (Math.abs(num) >= 1000000) {
+          const m = num / 1000000;
+          return `${Number.isInteger(m) ? m : m.toFixed(2).replace(/\.?0+$/, '')}M`;
+        }
+        if (Math.abs(num) >= 1000) {
+          return `${Math.round(num / 1000)}K`;
+        }
+      }
+      return num.toLocaleString('vi-VN');
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT, CLOUD FIRESTORE SYNC & DEMO SEED DATA
+    // =========================================================================
+    function createDemoState() {
+      const today = getTodayStr();
+      const tomorrow = addDaysToDateStr(today, 1);
+      const yesterday = addDaysToDateStr(today, -1);
+      const nextWeekMon = toLocalDateStr(getMondayOfWeek(1));
+      const curYear = new Date().getFullYear();
+
+      return {
+        activeTab: 'overview',
+        darkMode: false,
+        tasks: [
+          {
+            id: 't1',
+            title: 'Chốt số liệu thu chi cuối tháng trong Finance',
+            note: 'Kiểm tra hóa đơn điện và sao kê thẻ tín dụng',
+            deadline: today,
+            priority: true,
+            category: 'work',
+            project: 'Vận hành',
+            completed: false,
+            completedDate: null,
+          },
+          {
+            id: 't2',
+            title: 'Gửi bản đề xuất dự án Q4 cho team',
+            note: 'Đính kèm file slide tóm tắt tiến độ',
+            deadline: tomorrow,
+            priority: true,
+            category: 'work',
+            project: 'Dự án A',
+            completed: false,
+            completedDate: null,
+          },
+          {
+            id: 't3',
+            title: 'Rà soát luồng đồng bộ dữ liệu trên điện thoại',
+            note: '',
+            deadline: addDaysToDateStr(today, 2),
+            priority: false,
+            category: 'work',
+            project: 'Dự án A',
+            completed: false,
+            completedDate: null,
+          },
+          {
+            id: 't4',
+            title: 'Đặt lịch bảo dưỡng xe định kỳ',
+            note: 'Thay nhớt và kiểm tra phanh',
+            deadline: addDaysToDateStr(today, 3),
+            priority: false,
+            category: 'personal',
+            project: '',
+            completed: false,
+            completedDate: null,
+          },
+          {
+            id: 't5',
+            title: 'Lập kế hoạch sprint tuần tới',
+            note: '',
+            deadline: nextWeekMon,
+            priority: false,
+            category: 'work',
+            project: 'Dự án A',
+            completed: false,
+            completedDate: null,
+          },
+          {
+            id: 't6',
+            title: 'Họp rà soát tiến độ đầu tuần với team',
+            note: 'Đã chốt KPI tuần',
+            deadline: yesterday,
+            priority: false,
+            category: 'work',
+            project: 'Vận hành',
+            completed: true,
+            completedDate: yesterday,
+          },
+        ],
+        showCompletedTasks: false,
+        scheduleWeekOffset: 0,
+        scheduleHideWeekend: false,
+        scheduleIncludePersonal: false,
+        habits: [
+          {
+            id: 'h1',
+            name: 'Đọc sách 30 phút mỗi tối',
+            type: 'boolean',
+            target: 1,
+            unit: 'lần',
+            color: 'emerald',
+            logs: {
+              [today]: 1,
+              [yesterday]: 1,
+              [addDaysToDateStr(today, -2)]: 1,
+              [addDaysToDateStr(today, -4)]: 1,
+            },
+          },
+          {
+            id: 'h2',
+            name: 'Uống đủ 2000ml nước trong ngày',
+            type: 'score',
+            target: 2000,
+            unit: 'ml',
+            color: 'blue',
+            logs: {
+              [today]: 1500,
+              [yesterday]: 2000,
+              [addDaysToDateStr(today, -2)]: 2000,
+            },
+          },
+          {
+            id: 'h3',
+            name: 'Dậy sớm trước 6h30 sáng',
+            type: 'boolean',
+            target: 1,
+            unit: 'lần',
+            color: 'amber',
+            logs: {
+              [yesterday]: 1,
+              [addDaysToDateStr(today, -3)]: 1,
+            },
+          },
+          {
+            id: 'h4',
+            name: 'Tự chấm điểm tập trung làm việc',
+            type: 'score',
+            target: 10,
+            unit: 'điểm',
+            color: 'violet',
+            logs: {
+              [today]: 8,
+              [yesterday]: 9,
+              [addDaysToDateStr(today, -2)]: 7,
+            },
+          },
+        ],
+        habitWeekOffset: 0,
+        habitSummaryModal: null,
+        financeYear: curYear,
+        financeCompact: false,
+        financeShowChart: false,
+        mobileFinanceViewMode: 'vertical',
+        expandedMobileFinanceMonth: new Date().getMonth(),
+        financeSumLimit: 6500000,
+        financeCategories: [
+          {
+            id: 'inc_1',
+            section: 'income',
+            name: 'Paycheck',
+            ruleType: 'none',
+            limit: 0,
+            includeInSum: false,
+            values: {
+              [curYear]: [13364162, 13055756, 13055756, 13055756, 13055756, 13055756, 12955756, 13055756, 13055756, 12189741, 0, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'inc_2',
+            section: 'income',
+            name: 'Thưởng lễ',
+            ruleType: 'none',
+            limit: 0,
+            includeInSum: false,
+            values: {
+              [curYear]: [3000000, 0, 0, 1500000, 200000, 0, 0, 700000, 0, 0, 0, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'inc_3',
+            section: 'income',
+            name: 'Commission',
+            ruleType: 'none',
+            limit: 0,
+            includeInSum: false,
+            values: {
+              [curYear]: [5040000, 0, 2331000, 1165500, 0, 1165500, 0, 0, 5130000, 0, 1000000, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'inc_4',
+            section: 'income',
+            name: 'Hoàn thuế / Khác',
+            ruleType: 'none',
+            limit: 0,
+            includeInSum: false,
+            values: {
+              [curYear]: [0, 0, 0, 3379861, 0, 0, 0, 0, 0, 4374000, 0, 0],
+            },
+            notes: {
+              [`${curYear}-9`]: 'Thưởng ĐTQG',
+            },
+          },
+          {
+            id: 'out_1',
+            section: 'outcome',
+            name: 'House fee (<2M)',
+            ruleType: 'max',
+            limit: 2000000,
+            includeInSum: true,
+            values: {
+              [curYear]: [1976654, 2170742, 2351000, 3083000, 1931000, 1877000, 1921000, 1921000, 2038000, 1921367, 0, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'out_2',
+            section: 'outcome',
+            name: 'Điện (<1M)',
+            ruleType: 'max',
+            limit: 1000000,
+            includeInSum: true,
+            values: {
+              [curYear]: [1095336, 743617, 643000, 835000, 1153000, 1444000, 1314000, 1098000, 724190, 889110, 0, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'out_3',
+            section: 'outcome',
+            name: 'Credit (<3M5)',
+            ruleType: 'max',
+            limit: 3500000,
+            includeInSum: true,
+            values: {
+              [curYear]: [4784000, 6700000, 2377000, 19046000, 5835000, 3092000, 4042000, 2563000, 5187000, 3577705, 4491607, 0],
+            },
+            notes: {
+              [`${curYear}-3`]: 'Mua sắm thiết bị & vé máy bay',
+            },
+          },
+          {
+            id: 'out_4',
+            section: 'outcome',
+            name: 'Saving (>4M5)',
+            ruleType: 'min',
+            limit: 4500000,
+            includeInSum: false,
+            values: {
+              [curYear]: [5000000, 4999999, 3500000, 4500000, 4500000, 'x', 4000000, 2500000, 'x', 4000000, 0, 0],
+            },
+            notes: {},
+          },
+          {
+            id: 'out_5',
+            section: 'outcome',
+            name: 'Other / Mua sắm',
+            ruleType: 'none',
+            limit: 0,
+            includeInSum: true,
+            values: {
+              [curYear]: [0, 0, 0, 0, 0, 4500000, 0, 0, 4999999, 0, 1794000, 0],
+            },
+            notes: {},
+          },
+        ],
+        wishlist: [
+          {
+            id: 'w1',
+            name: 'Bàn phím cơ Keychron Q1 Pro',
+            price: 4200000,
+            image: 'https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=600&q=80',
+            note: 'Switch nâu, màu xám carbon',
+            purchased: false,
+          },
+          {
+            id: 'w2',
+            name: 'Tai nghe Sony WH-1000XM5',
+            price: 6490000,
+            image: 'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=600&q=80',
+            note: 'Chống ồn làm việc tập trung',
+            purchased: false,
+          },
+          {
+            id: 'w3',
+            name: 'Màn hình phụ di động 15.6 inch',
+            price: 3150000,
+            image: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=600&q=80',
+            note: 'Dùng khi đi công tác',
+            purchased: false,
+          },
+        ],
+        wishlistFilter: 'all',
+        wishlistSort: 'newest',
+      };
+    }
+
+    let state = createDemoState();
+    let inlineEditingCell = null;
+    let habitTouchStartX = 0;
+
+    // Cloud Sync Runtime Variables
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'personal-life-hub';
+    let firebaseAppInstance = null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let activeSyncVaultId = '';
+    let unsubscribeSnapshot = null;
+    let isApplyingRemoteSnapshot = false;
+    let syncStatus = {
+      connected: false,
+      syncing: false,
+      error: '',
+      lastSyncedAt: null,
+    };
+
+    function parseUrlHashVault() {
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/vault=([a-zA-Z0-9_-]{3,48})/);
+        if (match && match[1]) {
+          activeSyncVaultId = match[1];
+        }
+      } catch (e) {
+        console.warn('Hash parse skipped:', e);
+      }
+    }
+
+    function resolveFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        } catch (err) {
+          console.error('Invalid __firebase_config:', err);
+        }
+      }
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function updateSyncIndicators() {
+      const dots = [document.getElementById('desktop-sync-dot'), document.getElementById('mobile-sync-dot')];
+      const dLabel = document.getElementById('desktop-sync-label');
+      const mLabel = document.getElementById('mobile-sync-label');
+
+      let dotColor = 'bg-amber-400';
+      let desktopText = 'Đồng bộ Cloud';
+      let mobileText = 'Sync';
+
+      if (syncStatus.syncing) {
+        dotColor = 'bg-sky-400 animate-pulse';
+        desktopText = 'Đang đồng bộ...';
+        mobileText = 'Syncing';
+      } else if (syncStatus.connected) {
+        dotColor = 'bg-emerald-500';
+        desktopText = activeSyncVaultId ? `Sync: ${activeSyncVaultId}` : 'Cloud đã bật';
+        mobileText = 'Synced';
+      } else if (syncStatus.error) {
+        dotColor = 'bg-rose-500';
+        desktopText = 'Lỗi đồng bộ';
+        mobileText = 'Lỗi';
+      }
+
+      dots.forEach((dot) => {
+        if (dot) dot.className = `w-2 h-2 rounded-full ${dotColor}`;
+      });
+      if (dLabel) dLabel.textContent = desktopText;
+      if (mLabel) mLabel.textContent = mobileText;
+    }
+
+    function getActiveStateDocRef() {
+      if (!db || !currentUser) return null;
+      if (activeSyncVaultId) {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'personal_hub_vaults', activeSyncVaultId);
+      }
+      return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'hub_state', 'main');
+    }
+
+    function attachFirestoreListener() {
+      if (!db || !currentUser) return;
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      const docRef = getActiveStateDocRef();
+      if (!docRef) return;
+
+      syncStatus.syncing = true;
+      syncStatus.error = '';
+      updateSyncIndicators();
+
+      unsubscribeSnapshot = onSnapshot(
+        docRef,
+        (docSnap) => {
+          syncStatus.connected = true;
+          syncStatus.syncing = false;
+          syncStatus.error = '';
+          syncStatus.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          updateSyncIndicators();
+
+          if (docSnap.exists()) {
+            const remoteData = docSnap.data();
+            if (remoteData && remoteData.payload) {
+              isApplyingRemoteSnapshot = true;
+              const base = createDemoState();
+              state = {
+                ...base,
+                ...remoteData.payload,
+                activeTab: state.activeTab || remoteData.payload.activeTab || 'overview',
+              };
+              applyDarkModeClass();
+              renderApp();
+              isApplyingRemoteSnapshot = false;
+            }
+          } else {
+            pushStateToFirestore();
+          }
+        },
+        (error) => {
+          console.error('Firestore onSnapshot error:', error);
+          syncStatus.connected = false;
+          syncStatus.syncing = false;
+          syncStatus.error = error?.message || 'Không thể kết nối Firestore';
+          updateSyncIndicators();
+        }
+      );
+    }
+
+    async function pushStateToFirestore() {
+      if (!db || !currentUser || isApplyingRemoteSnapshot) return;
+      const docRef = getActiveStateDocRef();
+      if (!docRef) return;
+
+      try {
+        syncStatus.syncing = true;
+        updateSyncIndicators();
+        const cleanPayload = JSON.parse(JSON.stringify(state));
+        await setDoc(docRef, {
+          payload: cleanPayload,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser.uid,
+        });
+        syncStatus.connected = true;
+        syncStatus.syncing = false;
+        syncStatus.error = '';
+        syncStatus.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        updateSyncIndicators();
+      } catch (err) {
+        console.error('Firestore setDoc error:', err);
+        syncStatus.syncing = false;
+        syncStatus.error = err?.message || 'Lỗi lưu dữ liệu lên Cloud';
+        updateSyncIndicators();
+      }
+    }
+
+    async function initCloudSync(customConfigOverride = null) {
+      parseUrlHashVault();
+      const config = customConfigOverride || resolveFirebaseConfig();
+      if (!config || !config.apiKey || !config.projectId) {
+        syncStatus.connected = false;
+        syncStatus.syncing = false;
+        updateSyncIndicators();
+        return;
+      }
+
+      try {
+        syncStatus.syncing = true;
+        updateSyncIndicators();
+
+        if (getApps().length > 0 && customConfigOverride) {
+          for (const existingApp of getApps()) {
+            await deleteApp(existingApp);
+          }
+        }
+
+        firebaseAppInstance = getApps().length > 0 ? getApps()[0] : initializeApp(config);
+        auth = getAuth(firebaseAppInstance);
+        db = getFirestore(firebaseAppInstance);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        attachFirestoreListener();
+      } catch (err) {
+        console.error('Firebase initialization/auth failed:', err);
+        syncStatus.connected = false;
+        syncStatus.syncing = false;
+        syncStatus.error = err?.message || 'Lỗi xác thực Firebase';
+        updateSyncIndicators();
+      }
+    }
+
+    function saveState() {
+      pushStateToFirestore();
+    }
+
+    function openCloudSyncModal() {
+      const uidDisplay = currentUser ? currentUser.uid : 'Chưa kết nối Firebase';
+      const hasConfig = Boolean(db && currentUser);
+
+      openModal(
+        `
+        <div class="p-5 sm:p-6 max-h-[90vh] overflow-y-auto space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 rounded-xl ${hasConfig ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950' : 'bg-amber-50 text-amber-600 dark:bg-amber-950'}">
+                <i data-lucide="cloud" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-base sm:text-lg">Đồng bộ Cloud & Thiết bị</h3>
+                <p class="text-[11px] text-slate-400">
+                  ${
+                    hasConfig
+                      ? `Đã kết nối Realtime ${syncStatus.lastSyncedAt ? '• Cập nhật lúc ' + syncStatus.lastSyncedAt : ''}`
+                      : 'Chưa cấu hình Firebase (đang chạy tạm trên bộ nhớ)'
+                  }
+                </p>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase text-slate-400">User ID thiết bị này</span>
+              ${
+                currentUser
+                  ? `<button type="button" onclick="copyTextToClipboard('${escapeHTML(uidDisplay)}')" class="text-[11px] font-semibold text-indigo-600 hover:underline">Copy ID</button>`
+                  : ''
+              }
+            </div>
+            <div class="text-xs font-mono break-all text-slate-700 dark:text-slate-200 select-all">${escapeHTML(uidDisplay)}</div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Đồng bộ Điện thoại ↔ Laptop</span>
+              ${
+                activeSyncVaultId
+                  ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Đang bật</span>`
+                  : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Chế độ 1 máy</span>`
+              }
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+              Nhập cùng một <strong>Mã đồng bộ (Sync Code)</strong> trên cả điện thoại và laptop để dữ liệu tự động cập nhật 2 chiều ngay lập tức.
+            </p>
+            <div class="flex items-center gap-2">
+              <input
+                id="sync-vault-input"
+                type="text"
+                value="${escapeHTML(activeSyncVaultId)}"
+                placeholder="VD: hoang-hub-2026"
+                class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold focus:outline-none"
+              />
+              <button
+                type="button"
+                onclick="document.getElementById('sync-vault-input').value = 'hub-' + Math.random().toString(36).slice(2, 10)"
+                class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold shrink-0"
+              >
+                Tạo mã
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              ${
+                activeSyncVaultId
+                  ? `<button type="button" onclick="disconnectSyncVault()" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600">Ngắt đồng bộ nhóm</button>`
+                  : `<span></span>`
+              }
+              <div class="flex items-center gap-2">
+                ${
+                  activeSyncVaultId
+                    ? `<button type="button" onclick="copyTextToClipboard('${escapeHTML(window.location.origin + window.location.pathname + '#vault=' + activeSyncVaultId)}')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">Copy Link Sync</button>`
+                    : ''
+                }
+                <button type="button" onclick="switchSyncVault()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                  Kết nối mã này
+                </button>
+              </div>
+            </div>
+          </div>
+
+          ${
+            !hasConfig
+              ? `<div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Kết nối Firebase riêng (khi host trên GitHub Pages)</div>
+                  <p class="text-[11px] text-slate-500">Dán đối tượng JSON <code class="px-1 bg-slate-100 dark:bg-slate-800 rounded">firebaseConfig</code> từ Firebase Console của bạn:</p>
+                  <textarea id="custom-fb-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono"></textarea>
+                  <div class="flex justify-end">
+                    <button type="button" onclick="applyCustomFirebaseConfig()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Kết nối Firebase</button>
+                  </div>
+                </div>`
+              : ''
+          }
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <span class="text-slate-400 font-medium">File dữ liệu dự phòng:</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="exportData()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold hover:bg-slate-200 transition">Xuất JSON</button>
+              <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold hover:bg-slate-200 transition">
+                <span>Nhập JSON</span>
+                <input type="file" accept=".json,application/json" onchange="importDataFromFile(this)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+        `,
+        'max-w-lg'
+      );
+    }
+
+    function switchSyncVault() {
+      const inp = document.getElementById('sync-vault-input');
+      if (!inp) return;
+      const sanitized = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (sanitized.length < 3) {
+        showToast('Mã đồng bộ cần ít nhất 3 ký tự (chữ, số, gạch ngang)', 'error');
+        return;
+      }
+      activeSyncVaultId = sanitized;
+      try {
+        window.location.hash = `vault=${sanitized}`;
+      } catch (e) {}
+
+      if (db && currentUser) {
+        attachFirestoreListener();
+        closeModal();
+        showToast(`Đã kết nối kho đồng bộ: ${sanitized}`, 'success');
+      } else {
+        updateSyncIndicators();
+        closeModal();
+        showToast('Đã đặt mã đồng bộ (cần cấu hình Firebase để đồng bộ online)', 'info');
+      }
+    }
+
+    function disconnectSyncVault() {
+      activeSyncVaultId = '';
+      try {
+        window.location.hash = '';
+      } catch (e) {}
+      if (db && currentUser) {
+        attachFirestoreListener();
+      }
+      updateSyncIndicators();
+      closeModal();
+      showToast('Đã chuyển về kho riêng tư của thiết bị này', 'info');
+    }
+
+    async function applyCustomFirebaseConfig() {
+      const ta = document.getElementById('custom-fb-config-input');
+      if (!ta) return;
+      try {
+        const parsed = JSON.parse(ta.value.trim());
+        await initCloudSync(parsed);
+        closeModal();
+        showToast('Đã kết nối Firebase Cloud thành công!', 'success');
+      } catch (err) {
+        showToast('JSON cấu hình Firebase không hợp lệ', 'error');
+      }
+    }
+
+    function exportData() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute('href', dataStr);
+      dlAnchor.setAttribute('download', `personal_hub_backup_${getTodayStr()}.json`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Đã tải xuống file sao lưu JSON', 'success');
+    }
+
+    function importDataFromFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (imported && typeof imported === 'object' && Array.isArray(imported.tasks)) {
+            state = { ...createDemoState(), ...imported };
+            saveState();
+            closeModal();
+            renderApp();
+            showToast('Đã khôi phục dữ liệu từ file JSON & đồng bộ Cloud!', 'success');
+          } else {
+            showToast('File JSON không đúng định dạng Personal Hub', 'error');
+          }
+        } catch (err) {
+          showToast('Không thể đọc file JSON', 'error');
+        }
+      };
+      reader.readAsText(input.files[0]);
+    }
+
+    function copyTextToClipboard(text) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+      showToast('Đã sao chép vào bộ nhớ tạm 📋', 'success');
+    }
+
+    function confirmResetDemo() {
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+              <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-base">Khôi phục dữ liệu mẫu?</h3>
+              <p class="text-xs text-slate-500">Toàn bộ dữ liệu hiện tại sẽ được đặt lại về mẫu ban đầu.</p>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 transition">Hủy</button>
+            <button onclick="resetDemoState()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">Reset ngay</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function resetDemoState() {
+      const currentTab = state.activeTab;
+      const dark = state.darkMode;
+      state = createDemoState();
+      state.activeTab = currentTab;
+      state.darkMode = dark;
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã khôi phục dữ liệu mẫu ban đầu', 'info');
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS: MODAL, TOAST, DARK MODE, NAVIGATION
+    // =========================================================================
+    function openModal(html, maxWidthClass = 'max-w-md') {
+      const container = document.getElementById('modal-container');
+      const box = document.getElementById('modal-box');
+      if (!container || !box) return;
+      box.className = `bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden animate-fade-in`;
+      box.innerHTML = html;
+      container.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const container = document.getElementById('modal-container');
+      if (container) container.classList.add('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 dark:bg-slate-700 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2600);
+    }
+
+    function applyDarkModeClass() {
+      const htmlEl = document.documentElement;
+      if (state.darkMode) {
+        htmlEl.classList.add('dark');
+      } else {
+        htmlEl.classList.remove('dark');
+      }
+    }
+
+    function toggleDarkMode() {
+      state.darkMode = !state.darkMode;
+      applyDarkModeClass();
+      saveState();
+      lucide.createIcons();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      inlineEditingCell = null;
+      saveState();
+      renderApp();
+    }
+
+    function updateNavBadges() {
+      const activeTasks = state.tasks.filter((t) => !t.completed);
+      const badgeTasks = document.getElementById('badge-tasks');
+      if (badgeTasks) badgeTasks.textContent = activeTasks.length;
+
+      const weekDates = getWeekDates(state.scheduleWeekOffset || 0);
+      const weekSet = new Set(weekDates.map((d) => d.dateStr));
+      const weekWorkDone = state.tasks.filter(
+        (t) => t.completed && t.completedDate && weekSet.has(t.completedDate) && (state.scheduleIncludePersonal || t.category !== 'personal')
+      );
+      const badgeSchedule = document.getElementById('badge-schedule');
+      if (badgeSchedule) badgeSchedule.textContent = weekWorkDone.length;
+
+      const today = getTodayStr();
+      const doneHabitsToday = state.habits.filter((h) => isHabitCompletedOnDate(h, today)).length;
+      const badgeHabits = document.getElementById('badge-habits');
+      if (badgeHabits) badgeHabits.textContent = `${doneHabitsToday}/${state.habits.length}`;
+
+      const activeTab = state.activeTab === 'wishlist' ? 'finance' : state.activeTab;
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.tab === activeTab;
+        btn.className = isCurrent
+          ? 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 transition'
+          : 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition';
+      });
+
+      document.querySelectorAll('.mob-nav-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.tab === activeTab;
+        btn.className = isCurrent
+          ? 'mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/60 transition'
+          : 'mob-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium text-slate-500 dark:text-slate-400 transition';
+      });
+    }
+
+    // =========================================================================
+    // 4. MODULE 0: OVERVIEW (TODAY FOCUS — TASKS & HABITS ONLY)
+    // =========================================================================
+    function renderOverview() {
+      const today = getTodayStr();
+      const activeTasks = state.tasks.filter((t) => !t.completed);
+      const priorityOrTodayTasks = activeTasks.filter((t) => t.priority || (t.deadline && t.deadline <= today));
+      const displayTasks = priorityOrTodayTasks.length > 0 ? priorityOrTodayTasks : activeTasks.slice(0, 5);
+
+      const totalHabits = state.habits.length;
+      const doneHabits = state.habits.filter((h) => isHabitCompletedOnDate(h, today)).length;
+      const habitPct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
+
+      return `
+        <div class="min-h-[calc(100vh-7rem)] flex flex-col justify-between gap-6 animate-fade-in">
+          <!-- Centered Hero Focus Header & Big Reminder Cards -->
+          <div class="pt-2 sm:pt-6 pb-2 flex flex-col items-center text-center">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-xs font-bold tracking-wide uppercase mb-2">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>HÔM NAY • ${formatDisplayDate(today)}</span>
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-6">
+              Tập trung trong ngày
+            </h2>
+
+            <!-- Prominent Center Reminder Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 w-full max-w-2xl">
+              <button
+                onclick="switchTab('tasks')"
+                class="group text-left p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-indigo-100 dark:border-indigo-900/60 hover:border-indigo-400 shadow-sm hover:shadow-md transition flex items-center justify-between"
+              >
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Việc cần làm</div>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-3xl sm:text-4xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${activeTasks.length}</span>
+                    <span class="text-sm font-semibold text-slate-500">task chưa xong</span>
+                  </div>
+                  <div class="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+                    ${priorityOrTodayTasks.length > 0 ? `⚡ ${priorityOrTodayTasks.length} việc hôm nay / ưu tiên` : '✨ Không có việc gấp hôm nay'}
+                  </div>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:scale-105 transition">
+                  <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+              </button>
+
+              <button
+                onclick="switchTab('habits')"
+                class="group text-left p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-100 dark:border-emerald-900/60 hover:border-emerald-400 shadow-sm hover:shadow-md transition flex items-center justify-between"
+              >
+                <div class="flex-1 pr-3">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Thói quen hôm nay</div>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">${doneHabits}/${totalHabits}</span>
+                    <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">(${habitPct}%)</span>
+                  </div>
+                  <div class="mt-2.5 w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${habitPct}%"></div>
+                  </div>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-105 transition shrink-0">
+                  <i data-lucide="flame" class="w-6 h-6"></i>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lower Split Action Area: Tasks & Habits Check-in -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch pb-2">
+            <!-- Left: Priority & Today Tasks -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col">
+              <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-indigo-600"></i>
+                  <h3 class="font-bold text-sm">Công việc ưu tiên & hôm nay</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="openAddTaskModal()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition">
+                    + Thêm
+                  </button>
+                  <button onclick="switchTab('tasks')" class="text-xs font-semibold text-slate-400 hover:text-indigo-600 transition">
+                    Tất cả →
+                  </button>
+                </div>
+              </div>
+              <div class="p-3 divide-y divide-slate-100 dark:divide-slate-800/70 flex-1">
+                ${
+                  displayTasks.length === 0
+                    ? `<div class="py-10 text-center text-xs text-slate-400">Tuyệt vời! Bạn đã hoàn thành hết công việc hôm nay 🎉</div>`
+                    : displayTasks
+                        .map((task) => {
+                          const isOverdue = task.deadline && task.deadline < today;
+                          const isToday = task.deadline === today;
+                          return `
+                            <div class="py-2.5 px-2 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-xl transition">
+                              <div class="flex items-center gap-3 min-w-0">
+                                <button onclick="toggleTaskComplete('${task.id}')" class="w-5 h-5 rounded-full border-2 border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950 flex items-center justify-center shrink-0 transition"></button>
+                                <span onclick="openEditTaskModal('${task.id}')" class="text-sm font-medium truncate cursor-pointer hover:text-indigo-600">${escapeHTML(task.title)}</span>
+                              </div>
+                              <div class="flex items-center gap-1.5 shrink-0">
+                                ${
+                                  task.deadline
+                                    ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                                        isOverdue
+                                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
+                                          : isToday
+                                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800'
+                                      }">${isToday ? 'Hôm nay' : formatShortDate(task.deadline)}</span>`
+                                    : ''
+                                }
+                              </div>
+                            </div>
+                          `;
+                        })
+                        .join('')
+                }
+              </div>
+            </div>
+
+            <!-- Right: Today Habits Check-in -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs flex flex-col">
+              <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="flame" class="w-4 h-4 text-emerald-500"></i>
+                  <h3 class="font-bold text-sm">Check-in thói quen hôm nay</h3>
+                </div>
+                <button onclick="switchTab('habits')" class="text-xs font-semibold text-slate-400 hover:text-emerald-600 transition">
+                  Lưới tuần →
+                </button>
+              </div>
+              <div class="p-3 divide-y divide-slate-100 dark:divide-slate-800/70 flex-1">
+                ${
+                  state.habits.length === 0
+                    ? `<div class="py-10 text-center text-xs text-slate-400">Chưa có thói quen nào. Hãy thêm thói quen mới!</div>`
+                    : state.habits
+                        .map((h) => {
+                          const val = Number(h.logs?.[today] || 0);
+                          const done = isHabitCompletedOnDate(h, today);
+                          const c = HABIT_COLOR_MAP[h.color] || HABIT_COLOR_MAP.emerald;
+                          return `
+                            <div class="py-2.5 px-2 flex items-center justify-between gap-3">
+                              <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-2.5 h-2.5 rounded-full ${c.dot} shrink-0"></span>
+                                <div class="min-w-0">
+                                  <div onclick="openHabitSummaryModal('${h.id}')" class="text-sm font-semibold cursor-pointer hover:underline ${done ? 'line-through text-slate-400' : ''}">${escapeHTML(h.name)}</div>
+                                  <div class="text-[11px] text-slate-400">
+                                    ${h.type === 'boolean' ? 'Hoàn thành trong ngày' : `Tiến độ: ${val}/${h.target} ${escapeHTML(h.unit || '')}`}
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                onclick="handleHabitCellClick('${h.id}', '${today}')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
+                                  done
+                                    ? `${c.bg} text-white shadow-xs`
+                                    : h.type === 'score' && val > 0
+                                    ? `${c.softBg} ${c.text}`
+                                    : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                }"
+                              >
+                                ${
+                                  h.type === 'boolean'
+                                    ? done
+                                      ? '✓ Đã xong'
+                                      : 'Đánh dấu'
+                                    : `${val}/${h.target}`
+                                }
+                              </button>
+                            </div>
+                          `;
+                        })
+                        .join('')
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. MODULE 1: TASKS (EXPANDED 2-COLUMN VIEW + COMPACT CORNER ADD BUTTON)
+    // =========================================================================
+    function renderTasks() {
+      const today = getTodayStr();
+      const activeTasks = state.tasks.filter((t) => !t.completed);
+      const completedTasks = state.tasks.filter((t) => t.completed);
+
+      const leftTasks = activeTasks.filter((t) => t.priority || (t.deadline && t.deadline <= today));
+      const rightTasks = activeTasks.filter((t) => !(t.priority || (t.deadline && t.deadline <= today)));
+
+      const renderTaskRow = (task) => {
+        const isOverdue = task.deadline && task.deadline < today;
+        const isToday = task.deadline === today;
+        return `
+          <div class="group p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-800 transition flex items-start justify-between gap-3 ${
+            task.priority ? 'border-l-4 border-l-amber-400' : ''
+          }">
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              <button
+                onclick="toggleTaskComplete('${task.id}')"
+                title="Đánh dấu hoàn thành"
+                class="mt-0.5 w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 hover:border-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950 flex items-center justify-center shrink-0 transition"
+              ></button>
+              <div class="min-w-0 flex-1 cursor-pointer" onclick="openEditTaskModal('${task.id}')">
+                <div class="text-sm font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
+                  ${escapeHTML(task.title)}
+                </div>
+                ${task.note ? `<p class="text-xs text-slate-400 mt-0.5 line-clamp-2">${escapeHTML(task.note)}</p>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                  ${
+                    task.deadline
+                      ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                          isOverdue
+                            ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400'
+                            : isToday
+                            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }">
+                          <i data-lucide="clock" class="w-3 h-3"></i>
+                          <span>${isOverdue ? 'Quá hạn' : isToday ? 'Hôm nay' : formatShortDate(task.deadline)} • ${formatDisplayDate(task.deadline)}</span>
+                        </span>`
+                      : ''
+                  }
+                  ${
+                    task.project
+                      ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">#${escapeHTML(task.project)}</span>`
+                      : ''
+                  }
+                  ${
+                    task.category === 'personal'
+                      ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 dark:bg-slate-800">Cá nhân</span>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                onclick="toggleTaskPriority('${task.id}')"
+                title="${task.priority ? 'Bỏ ưu tiên' : 'Đánh dấu ưu tiên'}"
+                class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
+                  task.priority ? 'text-amber-400' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
+                }"
+              >
+                <i data-lucide="star" class="w-4 h-4 ${task.priority ? 'fill-amber-400' : ''}"></i>
+              </button>
+              <button
+                onclick="deleteTask('${task.id}')"
+                title="Xóa task"
+                class="p-1.5 rounded-lg text-slate-300 dark:text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+              >
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
+      return `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Top Bar -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-xl font-extrabold tracking-tight">Tasks</h2>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
+                    ${activeTasks.length} cần làm
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              onclick="openAddTaskModal()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-indigo-500/20 transition"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Thêm task</span>
+            </button>
+          </div>
+
+          <!-- 2-Column Split Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            <!-- Left Column: Today & Priority -->
+            <div class="bg-slate-100/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Hôm nay & Ưu tiên
+                  </h3>
+                </div>
+                <span class="text-xs font-bold text-slate-400">${leftTasks.length}</span>
+              </div>
+              <div class="space-y-2.5">
+                ${
+                  leftTasks.length === 0
+                    ? `<div class="py-10 text-center text-xs text-slate-400 bg-white/60 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">Không có việc gấp hoặc ưu tiên</div>`
+                    : leftTasks.map(renderTaskRow).join('')
+                }
+              </div>
+            </div>
+
+            <!-- Right Column: Other Tasks -->
+            <div class="bg-slate-100/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Các task còn lại
+                  </h3>
+                </div>
+                <span class="text-xs font-bold text-slate-400">${rightTasks.length}</span>
+              </div>
+              <div class="space-y-2.5">
+                ${
+                  rightTasks.length === 0
+                    ? `<div class="py-10 text-center text-xs text-slate-400 bg-white/60 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">Không còn công việc nào khác</div>`
+                    : rightTasks.map(renderTaskRow).join('')
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Completed Tasks Section -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 flex items-center justify-between">
+              <button
+                onclick="toggleShowCompletedTasks()"
+                class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition"
+              >
+                <i data-lucide="${state.showCompletedTasks ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
+                <span>Đã hoàn thành (${completedTasks.length})</span>
+              </button>
+              ${
+                completedTasks.length > 0 && state.showCompletedTasks
+                  ? `<button onclick="clearCompletedTasks()" class="text-xs font-semibold text-rose-500 hover:underline">Xóa tất cả đã xong</button>`
+                  : ''
+              }
+            </div>
+            ${
+              state.showCompletedTasks
+                ? `<div class="px-4 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/70">
+                    ${
+                      completedTasks.length === 0
+                        ? `<div class="py-4 text-center text-xs text-slate-400">Chưa có task nào hoàn thành</div>`
+                        : completedTasks
+                            .map(
+                              (task) => `
+                              <div class="py-2.5 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                  <button
+                                    onclick="toggleTaskComplete('${task.id}')"
+                                    title="Đưa lại vào danh sách cần làm"
+                                    class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"
+                                  >
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                  </button>
+                                  <div class="min-w-0">
+                                    <div class="text-sm text-slate-400 line-through truncate">${escapeHTML(task.title)}</div>
+                                    ${
+                                      task.completedDate
+                                        ? `<div class="text-[11px] text-slate-400">Xong ngày ${formatDisplayDate(task.completedDate)}</div>`
+                                        : ''
+                                    }
+                                  </div>
+                                </div>
+                                <button onclick="deleteTask('${task.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg">
+                                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                              </div>
+                            `
+                            )
+                            .join('')
+                    }
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddTaskModal(defaultDeadline = '') {
+      const today = getTodayStr();
+      const tomorrow = addDaysToDateStr(today, 1);
+      openModal(`
+        <form onsubmit="saveNewTask(event)" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Thêm công việc mới</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tên công việc *</label>
+            <input id="new-task-title" type="text" required autofocus placeholder="Nhập việc cần làm..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Deadline</label>
+              <input id="new-task-deadline" type="date" value="${defaultDeadline}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium" />
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <button type="button" onclick="document.getElementById('new-task-deadline').value='${today}'" class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 text-[11px] font-semibold">Hôm nay</button>
+                <button type="button" onclick="document.getElementById('new-task-deadline').value='${tomorrow}'" class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-[11px] font-semibold">Ngày mai</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Phân loại & Dự án</label>
+              <select id="new-task-category" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium mb-1.5">
+                <option value="work">Công việc (Work)</option>
+                <option value="personal">Cá nhân (Personal)</option>
+              </select>
+              <input id="new-task-project" type="text" placeholder="Tag dự án (VD: Dự án A)" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Ghi chú</label>
+            <textarea id="new-task-note" rows="2" placeholder="Chi tiết thêm (không bắt buộc)..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <input id="new-task-priority" type="checkbox" class="rounded text-indigo-600" />
+            <span>Đánh dấu ưu tiên (Gắn sao ★)</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Lưu công việc</button>
+          </div>
+        </form>
+      `);
+      setTimeout(() => document.getElementById('new-task-title')?.focus(), 50);
+    }
+
+    function saveNewTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('new-task-title')?.value.trim();
+      if (!title) return;
+      const deadline = document.getElementById('new-task-deadline')?.value || '';
+      const category = document.getElementById('new-task-category')?.value || 'work';
+      const project = document.getElementById('new-task-project')?.value.trim().replace(/^#/, '') || '';
+      const note = document.getElementById('new-task-note')?.value.trim() || '';
+      const priority = Boolean(document.getElementById('new-task-priority')?.checked);
+
+      state.tasks.unshift({
+        id: uid('task'),
+        title,
+        note,
+        deadline,
+        priority,
+        category,
+        project,
+        completed: false,
+        completedDate: null,
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã thêm công việc mới', 'success');
+    }
+
+    function openEditTaskModal(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      openModal(`
+        <form onsubmit="saveEditedTask(event, '${task.id}')" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Chỉnh sửa công việc</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tên công việc *</label>
+            <input id="edit-task-title" type="text" required value="${escapeHTML(task.title)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Deadline</label>
+              <input id="edit-task-deadline" type="date" value="${task.deadline || ''}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Phân loại & Dự án</label>
+              <select id="edit-task-category" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium mb-1.5">
+                <option value="work" ${task.category !== 'personal' ? 'selected' : ''}>Công việc (Work)</option>
+                <option value="personal" ${task.category === 'personal' ? 'selected' : ''}>Cá nhân (Personal)</option>
+              </select>
+              <input id="edit-task-project" type="text" value="${escapeHTML(task.project || '')}" placeholder="Tag dự án" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Ghi chú</label>
+            <textarea id="edit-task-note" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">${escapeHTML(task.note || '')}</textarea>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <input id="edit-task-priority" type="checkbox" ${task.priority ? 'checked' : ''} class="rounded text-indigo-600" />
+            <span>Đánh dấu ưu tiên (Gắn sao ★)</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Cập nhật</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveEditedTask(e, taskId) {
+      e.preventDefault();
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      task.title = document.getElementById('edit-task-title')?.value.trim() || task.title;
+      task.deadline = document.getElementById('edit-task-deadline')?.value || '';
+      task.category = document.getElementById('edit-task-category')?.value || 'work';
+      task.project = document.getElementById('edit-task-project')?.value.trim().replace(/^#/, '') || '';
+      task.note = document.getElementById('edit-task-note')?.value.trim() || '';
+      task.priority = Boolean(document.getElementById('edit-task-priority')?.checked);
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật công việc', 'success');
+    }
+
+    function toggleTaskComplete(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      task.completed = !task.completed;
+      task.completedDate = task.completed ? getTodayStr() : null;
+      saveState();
+      renderApp();
+      if (task.completed) {
+        showToast('Đã hoàn thành task ✓', 'success');
+      }
+    }
+
+    function toggleTaskPriority(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      task.priority = !task.priority;
+      saveState();
+      renderApp();
+    }
+
+    function deleteTask(taskId) {
+      state.tasks = state.tasks.filter((t) => t.id !== taskId);
+      saveState();
+      renderApp();
+      showToast('Đã xóa công việc', 'info');
+    }
+
+    function toggleShowCompletedTasks() {
+      state.showCompletedTasks = !state.showCompletedTasks;
+      saveState();
+      renderApp();
+    }
+
+    function clearCompletedTasks() {
+      state.tasks = state.tasks.filter((t) => !t.completed);
+      saveState();
+      renderApp();
+      showToast('Đã dọn sạch các công việc đã hoàn thành', 'info');
+    }
+
+    // =========================================================================
+    // 6. MODULE 1B: WEEKLY WORK SCHEDULE & 1-CLICK WEEKLY REPORT
+    // =========================================================================
+    function renderSchedule() {
+      const today = getTodayStr();
+      const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
+      const visibleDates = state.scheduleHideWeekend ? allWeekDates.slice(0, 5) : allWeekDates;
+      const rangeLabel = `${visibleDates[0].shortDate} – ${visibleDates[visibleDates.length - 1].shortDate}`;
+
+      const filterFn = (t) => state.scheduleIncludePersonal || t.category !== 'personal';
+      const weekDateSet = new Set(allWeekDates.map((d) => d.dateStr));
+
+      const pendingInWeek = state.tasks.filter(
+        (t) => !t.completed && t.deadline && weekDateSet.has(t.deadline) && filterFn(t)
+      );
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Header & Actions -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <i data-lucide="calendar-days" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-xl font-extrabold tracking-tight">Lịch tuần & Báo cáo</h2>
+                <p class="text-xs text-slate-400">Tuần ${rangeLabel}</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Week Navigation -->
+              <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+                <button onclick="changeScheduleWeek(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <button onclick="resetScheduleWeek()" class="px-2.5 py-1 text-xs font-bold">
+                  ${state.scheduleWeekOffset === 0 ? 'Tuần này' : rangeLabel}
+                </button>
+                <button onclick="changeScheduleWeek(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Filters -->
+              <button
+                onclick="toggleScheduleHideWeekend()"
+                class="px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                  state.scheduleHideWeekend
+                    ? 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }"
+              >
+                ${state.scheduleHideWeekend ? 'Chỉ T2–T6' : 'Cả tuần T2–CN'}
+              </button>
+
+              <button
+                onclick="toggleScheduleIncludePersonal()"
+                class="px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                  state.scheduleIncludePersonal
+                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-950 dark:border-indigo-800 dark:text-indigo-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }"
+              >
+                ${state.scheduleIncludePersonal ? 'Work + Cá nhân' : 'Chỉ Công việc'}
+              </button>
+
+              ${
+                pendingInWeek.length > 0
+                  ? `<button
+                      onclick="carryOverPendingToNextWeek()"
+                      class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900 transition"
+                    >
+                      Dời ${pendingInWeek.length} việc sang tuần tới
+                    </button>`
+                  : ''
+              }
+
+              <button
+                onclick="openWeeklyReportModal()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>Xuất báo cáo tuần</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Weekly Columns Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 ${state.scheduleHideWeekend ? 'lg:grid-cols-5' : 'lg:grid-cols-7'} gap-3">
+            ${visibleDates
+              .map((d) => {
+                const isToday = d.dateStr === today;
+                const doneOnDay = state.tasks.filter(
+                  (t) => t.completed && t.completedDate === d.dateStr && filterFn(t)
+                );
+                const plannedOnDay = state.tasks.filter(
+                  (t) => !t.completed && t.deadline === d.dateStr && filterFn(t)
+                );
+
+                return `
+                  <div class="bg-white dark:bg-slate-900 border ${
+                    isToday ? 'border-blue-400 ring-2 ring-blue-500/15' : 'border-slate-200/80 dark:border-slate-800'
+                  } rounded-2xl flex flex-col min-h-[280px]">
+                    <!-- Day Header -->
+                    <div class="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${
+                      isToday ? 'bg-blue-50/70 dark:bg-blue-950/40 rounded-t-2xl' : ''
+                    }">
+                      <div>
+                        <div class="text-xs font-extrabold ${isToday ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-200'}">
+                          ${d.dayFull}
+                        </div>
+                        <div class="text-[11px] text-slate-400">${d.shortDate}</div>
+                      </div>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                        ${doneOnDay.length} xong
+                      </span>
+                    </div>
+
+                    <!-- Day Body -->
+                    <div class="p-2.5 space-y-3 flex-1">
+                      <!-- Completed on this day -->
+                      <div class="space-y-1.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          ✓ Đã hoàn thành
+                        </div>
+                        ${
+                          doneOnDay.length === 0
+                            ? `<div class="text-[11px] text-slate-300 dark:text-slate-700 italic py-1">Chưa có</div>`
+                            : doneOnDay
+                                .map(
+                                  (t) => `
+                                  <div class="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 text-xs space-y-1">
+                                    <div class="font-medium text-slate-700 dark:text-slate-200 leading-snug">${escapeHTML(t.title)}</div>
+                                    <div class="flex items-center justify-between gap-1">
+                                      ${t.project ? `<span class="text-[10px] font-semibold text-blue-600 dark:text-blue-400">#${escapeHTML(t.project)}</span>` : '<span></span>'}
+                                      <button
+                                        onclick="openChangeCompletedDateModal('${t.id}')"
+                                        title="Đổi ngày hoàn thành"
+                                        class="text-[10px] text-slate-400 hover:text-blue-600 inline-flex items-center gap-0.5"
+                                      >
+                                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                                      </button>
+                                    </div>
+                                  </div>
+                                `
+                                )
+                                .join('')
+                        }
+                      </div>
+
+                      <!-- Planned / Pending on this day -->
+                      ${
+                        plannedOnDay.length > 0
+                          ? `<div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                              <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                                • Kế hoạch / Chưa xong
+                              </div>
+                              ${plannedOnDay
+                                .map(
+                                  (t) => `
+                                  <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs flex items-start gap-2">
+                                    <button
+                                      onclick="completeTaskOnDate('${t.id}', '${d.dateStr}')"
+                                      title="Đánh dấu xong vào ngày này"
+                                      class="mt-0.5 w-3.5 h-3.5 rounded-full border border-slate-400 hover:border-emerald-500 shrink-0"
+                                    ></button>
+                                    <span class="leading-snug text-slate-700 dark:text-slate-200">${escapeHTML(t.title)}</span>
+                                  </div>
+                                `
+                                )
+                                .join('')}
+                            </div>`
+                          : ''
+                      }
+                    </div>
+
+                    <!-- Quick Log Button -->
+                    <div class="p-2 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        onclick="openQuickWorkLogModal('${d.dateStr}')"
+                        class="w-full py-1.5 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-blue-600 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition"
+                      >
+                        + Log việc xong
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function changeScheduleWeek(delta) {
+      state.scheduleWeekOffset = (state.scheduleWeekOffset || 0) + delta;
+      saveState();
+      renderApp();
+    }
+
+    function resetScheduleWeek() {
+      state.scheduleWeekOffset = 0;
+      saveState();
+      renderApp();
+    }
+
+    function toggleScheduleHideWeekend() {
+      state.scheduleHideWeekend = !state.scheduleHideWeekend;
+      saveState();
+      renderApp();
+    }
+
+    function toggleScheduleIncludePersonal() {
+      state.scheduleIncludePersonal = !state.scheduleIncludePersonal;
+      saveState();
+      renderApp();
+    }
+
+    function completeTaskOnDate(taskId, dateStr) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      task.completed = true;
+      task.completedDate = dateStr;
+      saveState();
+      renderApp();
+      showToast(`Đã ghi nhận hoàn thành ngày ${formatShortDate(dateStr)}`, 'success');
+    }
+
+    function openQuickWorkLogModal(dateStr) {
+      openModal(`
+        <form onsubmit="saveQuickWorkLog(event, '${dateStr}')" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Ghi nhanh việc đã xong (${formatDisplayDate(dateStr)})</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Nội dung công việc đã thực hiện *</label>
+            <input id="quick-log-title" type="text" required placeholder="VD: Họp rà soát tiến độ với khách hàng..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tag dự án (tùy chọn)</label>
+            <input id="quick-log-project" type="text" placeholder="VD: Dự án A" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Lưu vào lịch</button>
+          </div>
+        </form>
+      `);
+      setTimeout(() => document.getElementById('quick-log-title')?.focus(), 50);
+    }
+
+    function saveQuickWorkLog(e, dateStr) {
+      e.preventDefault();
+      const title = document.getElementById('quick-log-title')?.value.trim();
+      if (!title) return;
+      const project = document.getElementById('quick-log-project')?.value.trim().replace(/^#/, '') || '';
+      state.tasks.unshift({
+        id: uid('log'),
+        title,
+        note: '',
+        deadline: dateStr,
+        priority: false,
+        category: 'work',
+        project,
+        completed: true,
+        completedDate: dateStr,
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã ghi nhận công việc hoàn thành', 'success');
+    }
+
+    function openChangeCompletedDateModal(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      openModal(`
+        <form onsubmit="saveCompletedDateChange(event, '${task.id}')" class="p-5 sm:p-6 space-y-4">
+          <h3 class="font-bold text-base">Điều chỉnh ngày hoàn thành</h3>
+          <p class="text-xs text-slate-500">${escapeHTML(task.title)}</p>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Ngày hoàn thành thực tế</label>
+            <input id="change-completed-date-input" type="date" required value="${task.completedDate || getTodayStr()}" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white">Lưu ngày</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveCompletedDateChange(e, taskId) {
+      e.preventDefault();
+      const task = state.tasks.find((t) => t.id === taskId);
+      const val = document.getElementById('change-completed-date-input')?.value;
+      if (!task || !val) return;
+      task.completedDate = val;
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật ngày hoàn thành', 'success');
+    }
+
+    function carryOverPendingToNextWeek() {
+      const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
+      const weekSet = new Set(allWeekDates.map((d) => d.dateStr));
+      const nextMonStr = toLocalDateStr(getMondayOfWeek((state.scheduleWeekOffset || 0) + 1));
+      const filterFn = (t) => state.scheduleIncludePersonal || t.category !== 'personal';
+
+      let moved = 0;
+      state.tasks.forEach((t) => {
+        if (!t.completed && t.deadline && weekSet.has(t.deadline) && filterFn(t)) {
+          t.deadline = nextMonStr;
+          moved++;
+        }
+      });
+      saveState();
+      renderApp();
+      showToast(`Đã dời ${moved} việc chưa xong sang Thứ 2 tuần tới`, 'success');
+    }
+
+    function buildWeeklyReportText(groupBy = 'day') {
+      const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
+      const nextWeekDates = getWeekDates((state.scheduleWeekOffset || 0) + 1);
+      const filterFn = (t) => state.scheduleIncludePersonal || t.category !== 'personal';
+
+      const rangeStr = `${allWeekDates[0].shortDate} - ${allWeekDates[allWeekDates.length - 1].shortDate}/${new Date().getFullYear()}`;
+      const nextRangeStr = `${nextWeekDates[0].shortDate} - ${nextWeekDates[nextWeekDates.length - 1].shortDate}`;
+
+      const weekDateSet = new Set(allWeekDates.map((d) => d.dateStr));
+      const nextWeekSet = new Set(nextWeekDates.map((d) => d.dateStr));
+
+      const doneTasks = state.tasks.filter(
+        (t) => t.completed && t.completedDate && weekDateSet.has(t.completedDate) && filterFn(t)
+      );
+      const pendingTasks = state.tasks.filter(
+        (t) => !t.completed && t.deadline && weekDateSet.has(t.deadline) && filterFn(t)
+      );
+      const nextWeekTasks = state.tasks.filter(
+        (t) => !t.completed && t.deadline && nextWeekSet.has(t.deadline) && filterFn(t)
+      );
+
+      let lines = [`BÁO CÁO CÔNG VIỆC TUẦN (${rangeStr})`, '', 'I. CÔNG VIỆC ĐÃ HOÀN THÀNH:'];
+
+      if (doneTasks.length === 0) {
+        lines.push('  (Chưa có công việc nào được ghi nhận trong tuần)');
+      } else if (groupBy === 'project') {
+        const byProj = {};
+        doneTasks.forEach((t) => {
+          const key = t.project || 'Công việc chung';
+          if (!byProj[key]) byProj[key] = [];
+          byProj[key].push(t);
+        });
+        Object.entries(byProj).forEach(([proj, items]) => {
+          lines.push(`• ${proj}:`);
+          items.forEach((t) => {
+            lines.push(`  - ${t.title} (${formatShortDate(t.completedDate)})`);
+          });
+        });
+      } else {
+        allWeekDates.forEach((d) => {
+          const items = doneTasks.filter((t) => t.completedDate === d.dateStr);
+          if (items.length > 0) {
+            lines.push(`• ${d.dayFull} (${d.shortDate}):`);
+            items.forEach((t) => {
+              const prefix = t.project ? `[${t.project}] ` : '';
+              lines.push(`  - ${prefix}${t.title}`);
+            });
+          }
+        });
+      }
+
+      lines.push('', 'II. CÔNG VIỆC ĐANG THỰC HIỆN / TỒN ĐỌNG:');
+      if (pendingTasks.length === 0) {
+        lines.push('  - Không có công việc tồn đọng');
+      } else {
+        pendingTasks.forEach((t) => {
+          const prefix = t.project ? `[${t.project}] ` : '';
+          lines.push(`  - ${prefix}${t.title} (Hạn: ${formatShortDate(t.deadline)})`);
+        });
+      }
+
+      lines.push('', `III. KẾ HOẠCH TUẦN TỚI (${nextRangeStr}):`);
+      if (nextWeekTasks.length === 0) {
+        lines.push('  - Tiếp tục triển khai các đầu việc theo kế hoạch');
+      } else {
+        nextWeekTasks.forEach((t) => {
+          const prefix = t.project ? `[${t.project}] ` : '';
+          lines.push(`  - ${prefix}${t.title}`);
+        });
+      }
+
+      return lines.join('\n');
+    }
+
+    function openWeeklyReportModal(groupBy = 'day') {
+      const reportText = buildWeeklyReportText(groupBy);
+      openModal(
+        `
+        <div class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Báo cáo Công việc Tuần</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="openWeeklyReportModal('day')"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                groupBy === 'day'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }"
+            >
+              Gom theo Ngày (T2 → CN)
+            </button>
+            <button
+              type="button"
+              onclick="openWeeklyReportModal('project')"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                groupBy === 'project'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }"
+            >
+              Gom theo Dự án
+            </button>
+          </div>
+          <textarea
+            id="weekly-report-textarea"
+            rows="13"
+            class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed focus:outline-none"
+          >${escapeHTML(reportText)}</textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Đóng</button>
+            <button type="button" onclick="copyWeeklyReportText()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy Báo cáo</span>
+            </button>
+          </div>
+        </div>
+        `,
+        'max-w-xl'
+      );
+    }
+
+    function copyWeeklyReportText() {
+      const ta = document.getElementById('weekly-report-textarea');
+      if (!ta) return;
+      ta.select();
+      document.execCommand('copy');
+      showToast('Đã copy báo cáo tuần vào bộ nhớ tạm 📋', 'success');
+    }
+
+    // =========================================================================
+    // 7. MODULE 2: FINANCE (ADAPTIVE DUAL-VIEW: VERTICAL MOBILE + 15-COL DESKTOP)
+    // =========================================================================
+    function getCategoryYearValues(cat, year) {
+      if (!cat.values) cat.values = {};
+      if (!Array.isArray(cat.values[year])) {
+        cat.values[year] = Array(12).fill(0);
+      }
+      return cat.values[year];
+    }
+
+    function getNumericCellVal(raw) {
+      if (raw === 'x' || raw === 'X' || raw === null || raw === undefined || raw === '') return 0;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function getOutcomeCellStyling(cat, rawVal) {
+      if (rawVal === 'x' || rawVal === 'X') {
+        return cat.ruleType === 'min'
+          ? 'text-rose-600 dark:text-rose-400 font-bold'
+          : 'text-slate-400';
+      }
+      const num = getNumericCellVal(rawVal);
+      if (num === 0) return 'text-slate-300 dark:text-slate-700';
+
+      if (cat.ruleType === 'max' && cat.limit > 0) {
+        if (num > cat.limit * 2) {
+          return 'bg-rose-600 text-white font-bold';
+        }
+        if (num > cat.limit) {
+          return 'text-rose-600 dark:text-rose-400 font-semibold';
+        }
+        return 'text-emerald-600 dark:text-emerald-400 font-medium';
+      }
+
+      if (cat.ruleType === 'min' && cat.limit > 0) {
+        if (num >= cat.limit) {
+          return 'text-emerald-600 dark:text-emerald-400 font-semibold';
+        }
+        return 'text-rose-600 dark:text-rose-400 font-semibold';
+      }
+
+      return 'text-slate-700 dark:text-slate-200';
+    }
+
+    function computeFinanceSummary(year) {
+      const incomeCats = state.financeCategories.filter((c) => c.section === 'income');
+      const outcomeCats = state.financeCategories.filter((c) => c.section === 'outcome');
+
+      const incomeMonthly = Array(12).fill(0);
+      const outcomeMonthly = Array(12).fill(0);
+      const sumCostMonthly = Array(12).fill(0);
+
+      incomeCats.forEach((cat) => {
+        const vals = getCategoryYearValues(cat, year);
+        for (let m = 0; m < 12; m++) {
+          incomeMonthly[m] += getNumericCellVal(vals[m]);
+        }
+      });
+
+      outcomeCats.forEach((cat) => {
+        const vals = getCategoryYearValues(cat, year);
+        for (let m = 0; m < 12; m++) {
+          const v = getNumericCellVal(vals[m]);
+          outcomeMonthly[m] += v;
+          if (cat.includeInSum) {
+            sumCostMonthly[m] += v;
+          }
+        }
+      });
+
+      const calcTotalAndAvg = (arr) => {
+        const total = arr.reduce((a, b) => a + b, 0);
+        const nonZeroMonths = arr.filter((v) => v > 0).length;
+        const avg = nonZeroMonths > 0 ? Math.round(total / nonZeroMonths) : 0;
+        return { total, avg };
+      };
+
+      return {
+        incomeCats,
+        outcomeCats,
+        incomeMonthly,
+        outcomeMonthly,
+        sumCostMonthly,
+        incomeStats: calcTotalAndAvg(incomeMonthly),
+        outcomeStats: calcTotalAndAvg(outcomeMonthly),
+        sumCostStats: calcTotalAndAvg(sumCostMonthly),
+      };
+    }
+
+    function renderFinance() {
+      const year = state.financeYear || new Date().getFullYear();
+      const compact = Boolean(state.financeCompact);
+      const summary = computeFinanceSummary(year);
+      const wishPendingCount = state.wishlist.filter((w) => !w.purchased).length;
+
+      const renderMatrixRow = (cat, isOutcome) => {
+        const vals = getCategoryYearValues(cat, year);
+        let rowSum = 0;
+        let activeMonths = 0;
+        vals.forEach((v) => {
+          const n = getNumericCellVal(v);
+          if (n > 0) {
+            rowSum += n;
+            activeMonths++;
+          }
+        });
+        const rowAvg = activeMonths > 0 ? Math.round(rowSum / activeMonths) : 0;
+
+        return `
+          <tr class="border-b border-slate-200/70 dark:border-slate-800 hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition">
+            <td class="finance-sticky-col bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+              ${escapeHTML(cat.name)}
+            </td>
+            ${vals
+              .map((rawVal, mIdx) => {
+                const noteKey = `${year}-${mIdx}`;
+                const hasNote = Boolean(cat.notes && cat.notes[noteKey]);
+                const isEditing =
+                  inlineEditingCell &&
+                  inlineEditingCell.catId === cat.id &&
+                  inlineEditingCell.monthIdx === mIdx;
+
+                const cellStyle = isOutcome
+                  ? getOutcomeCellStyling(cat, rawVal)
+                  : getNumericCellVal(rawVal) > 0
+                  ? 'text-slate-700 dark:text-slate-200'
+                  : 'text-slate-300 dark:text-slate-700';
+
+                const displayStr =
+                  rawVal === 'x' || rawVal === 'X'
+                    ? 'x'
+                    : getNumericCellVal(rawVal) === 0
+                    ? ''
+                    : formatNumberPlain(rawVal, compact);
+
+                return `
+                  <td
+                    onclick="startInlineCellEdit('${cat.id}', ${mIdx})"
+                    oncontextmenu="event.preventDefault(); openCellNoteModal('${cat.id}', ${mIdx})"
+                    title="${hasNote ? escapeHTML(cat.notes[noteKey]) : 'Nhấn để nhập số • Chuột phải thêm ghi chú'}"
+                    class="px-1.5 py-1.5 text-right text-[11px] tabular-nums border-r border-slate-100 dark:border-slate-800/70 cursor-pointer select-none ${cellStyle} ${
+                      hasNote ? 'cell-note-triangle' : ''
+                    }"
+                  >
+                    ${
+                      isEditing
+                        ? `<input
+                            id="inline-finance-input"
+                            type="text"
+                            value="${rawVal === 0 ? '' : escapeHTML(String(rawVal))}"
+                            onkeydown="handleInlineCellKey(event, '${cat.id}', ${mIdx})"
+                            onblur="commitInlineCellEdit('${cat.id}', ${mIdx})"
+                            onclick="event.stopPropagation()"
+                            class="w-full min-w-[54px] px-1 py-0.5 text-right text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950 text-slate-900 dark:text-white border border-indigo-500 rounded focus:outline-none"
+                          />`
+                        : displayStr
+                    }
+                  </td>
+                `;
+              })
+              .join('')}
+            <td class="px-2 py-1.5 text-right text-[11px] font-bold tabular-nums bg-slate-50/80 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800">
+              ${formatNumberPlain(rowSum, compact)}
+            </td>
+            <td class="px-2 py-1.5 text-right text-[11px] font-semibold tabular-nums bg-slate-50/80 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400">
+              ${formatNumberPlain(rowAvg, compact)}
+            </td>
+          </tr>
+        `;
+      };
+
+      const renderDesktopMatrix = () => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-x-auto">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-[11px] font-extrabold text-slate-600 dark:text-slate-300">
+                <th class="finance-sticky-col bg-slate-100 dark:bg-slate-800 px-2.5 py-2 border-r border-slate-200 dark:border-slate-700 min-w-[125px]">
+                  Hạng mục (${year})
+                </th>
+                ${MONTH_NAMES_SHORT.map(
+                  (mName, idx) => `
+                    <th class="px-1.5 py-2 text-right border-r border-slate-200/70 dark:border-slate-700/70 ${
+                      idx === new Date().getMonth() && year === new Date().getFullYear()
+                        ? 'text-indigo-600 dark:text-indigo-400 underline'
+                        : ''
+                    }">
+                      ${mName}
+                    </th>
+                  `
+                ).join('')}
+                <th class="px-2 py-2 text-right italic bg-slate-200/60 dark:bg-slate-700/60 border-r border-slate-200 dark:border-slate-700">Total</th>
+                <th class="px-2 py-2 text-right italic bg-slate-200/60 dark:bg-slate-700/60">Average</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="bg-slate-700 text-white font-bold text-[11px] tabular-nums">
+                <td class="finance-sticky-col bg-slate-700 px-2.5 py-1.5 border-r border-slate-600">
+                  Income • Monthly totals:
+                </td>
+                ${summary.incomeMonthly
+                  .map(
+                    (val) => `
+                    <td class="px-1.5 py-1.5 text-right border-r border-slate-600/70">
+                      ${formatNumberPlain(val, compact)}
+                    </td>
+                  `
+                  )
+                  .join('')}
+                <td class="px-2 py-1.5 text-right bg-slate-800 border-r border-slate-600">
+                  ${formatNumberPlain(summary.incomeStats.total, compact)}
+                </td>
+                <td class="px-2 py-1.5 text-right bg-slate-800">
+                  ${formatNumberPlain(summary.incomeStats.avg, compact)}
+                </td>
+              </tr>
+              ${summary.incomeCats.map((cat) => renderMatrixRow(cat, false)).join('')}
+
+              <tr class="bg-slate-700 text-white font-bold text-[11px] tabular-nums">
+                <td class="finance-sticky-col bg-slate-700 px-2.5 py-1.5 border-r border-slate-600">
+                  Outcome • Monthly totals:
+                </td>
+                ${summary.outcomeMonthly
+                  .map(
+                    (val) => `
+                    <td class="px-1.5 py-1.5 text-right border-r border-slate-600/70">
+                      ${formatNumberPlain(val, compact)}
+                    </td>
+                  `
+                  )
+                  .join('')}
+                <td class="px-2 py-1.5 text-right bg-slate-800 border-r border-slate-600">
+                  ${formatNumberPlain(summary.outcomeStats.total, compact)}
+                </td>
+                <td class="px-2 py-1.5 text-right bg-slate-800">
+                  ${formatNumberPlain(summary.outcomeStats.avg, compact)}
+                </td>
+              </tr>
+              ${summary.outcomeCats.map((cat) => renderMatrixRow(cat, true)).join('')}
+
+              <tr class="border-t-2 border-slate-300 dark:border-slate-700 font-extrabold text-[11px] tabular-nums">
+                <td class="finance-sticky-col bg-slate-100 dark:bg-slate-800 px-2.5 py-2 border-r border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
+                  Sum chi phí (&lt;${formatNumberPlain(state.financeSumLimit, true)})
+                </td>
+                ${summary.sumCostMonthly
+                  .map((val) => {
+                    const over = val > state.financeSumLimit;
+                    const bgClass =
+                      val === 0
+                        ? 'bg-slate-50 dark:bg-slate-900 text-slate-400'
+                        : over
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-600 text-white';
+                    return `
+                      <td class="px-1.5 py-2 text-right border-r border-white/20 ${bgClass}">
+                        ${formatNumberPlain(val, compact)}
+                      </td>
+                    `;
+                  })
+                  .join('')}
+                <td class="px-2 py-2 text-right bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-r border-slate-200 dark:border-slate-700">
+                  ${formatNumberPlain(summary.sumCostStats.total, compact)}
+                </td>
+                <td class="px-2 py-2 text-right bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  ${formatNumberPlain(summary.sumCostStats.avg, compact)}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const renderMobileVerticalTable = () => `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          <div class="grid grid-cols-4 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[11px] font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+            <div>Tháng</div>
+            <div class="text-right">Tổng Thu</div>
+            <div class="text-right">Sum Chi</div>
+            <div class="text-right">Tổng Chi</div>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${MONTH_NAMES_SHORT.map((mName, mIdx) => {
+              const inc = summary.incomeMonthly[mIdx];
+              const sumC = summary.sumCostMonthly[mIdx];
+              const out = summary.outcomeMonthly[mIdx];
+              const isExpanded = state.expandedMobileFinanceMonth === mIdx;
+              const overSum = sumC > state.financeSumLimit;
+
+              return `
+                <div>
+                  <button
+                    onclick="toggleMobileFinanceMonth(${mIdx})"
+                    class="w-full grid grid-cols-4 items-center px-3 py-2.5 text-xs tabular-nums hover:bg-slate-50 dark:hover:bg-slate-800/50 transition ${
+                      isExpanded ? 'bg-indigo-50/50 dark:bg-indigo-950/30 font-bold' : ''
+                    }"
+                  >
+                    <div class="flex items-center gap-1.5 text-left font-bold">
+                      <i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400"></i>
+                      <span>${mName}</span>
+                    </div>
+                    <div class="text-right font-semibold text-slate-700 dark:text-slate-200">
+                      ${inc > 0 ? formatNumberPlain(inc, true) : '0'}
+                    </div>
+                    <div class="text-right">
+                      <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                        sumC === 0
+                          ? 'text-slate-400'
+                          : overSum
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-emerald-600 text-white'
+                      }">
+                        ${sumC > 0 ? formatNumberPlain(sumC, true) : '0'}
+                      </span>
+                    </div>
+                    <div class="text-right font-semibold text-slate-600 dark:text-slate-300">
+                      ${out > 0 ? formatNumberPlain(out, true) : '0'}
+                    </div>
+                  </button>
+
+                  ${
+                    isExpanded
+                      ? `<div class="px-3.5 py-3 bg-slate-50/90 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-3 text-xs">
+                          <div class="flex items-center justify-between">
+                            <span class="font-extrabold text-indigo-600 dark:text-indigo-400">Chi tiết ${mName} ${year}</span>
+                            <button onclick="openMonthlyBatchModal(${mIdx})" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">
+                              Nhập cả tháng
+                            </button>
+                          </div>
+                          <div class="space-y-1">
+                            <div class="text-[10px] font-extrabold uppercase text-slate-400">Income (${formatCurrency(inc)})</div>
+                            ${summary.incomeCats
+                              .map((cat) => {
+                                const val = getCategoryYearValues(cat, year)[mIdx];
+                                return `
+                                  <div onclick="openSingleCellModal('${cat.id}', ${mIdx})" class="flex items-center justify-between py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 cursor-pointer">
+                                    <span class="font-medium">${escapeHTML(cat.name)}</span>
+                                    <span class="font-bold tabular-nums">${val === 'x' ? 'x' : formatNumberPlain(val)}</span>
+                                  </div>
+                                `;
+                              })
+                              .join('')}
+                          </div>
+                          <div class="space-y-1">
+                            <div class="text-[10px] font-extrabold uppercase text-slate-400">Outcome (${formatCurrency(out)})</div>
+                            ${summary.outcomeCats
+                              .map((cat) => {
+                                const val = getCategoryYearValues(cat, year)[mIdx];
+                                const st = getOutcomeCellStyling(cat, val);
+                                return `
+                                  <div onclick="openSingleCellModal('${cat.id}', ${mIdx})" class="flex items-center justify-between py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 cursor-pointer">
+                                    <span class="font-medium">${escapeHTML(cat.name)}</span>
+                                    <span class="font-bold tabular-nums px-1.5 py-0.5 rounded ${st}">${val === 'x' ? 'x' : formatNumberPlain(val)}</span>
+                                  </div>
+                                `;
+                              })
+                              .join('')}
+                          </div>
+                        </div>`
+                      : ''
+                  }
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <!-- TOTAL & AVG FOOTER -->
+          <div class="bg-slate-800 text-white px-3 py-2 text-xs font-extrabold tabular-nums space-y-1">
+            <div class="grid grid-cols-4">
+              <div>TOTAL</div>
+              <div class="text-right">${formatNumberPlain(summary.incomeStats.total, true)}</div>
+              <div class="text-right text-amber-300">${formatNumberPlain(summary.sumCostStats.total, true)}</div>
+              <div class="text-right">${formatNumberPlain(summary.outcomeStats.total, true)}</div>
+            </div>
+            <div class="grid grid-cols-4 text-[11px] text-slate-300 font-semibold">
+              <div>AVG</div>
+              <div class="text-right">${formatNumberPlain(summary.incomeStats.avg, true)}</div>
+              <div class="text-right">${formatNumberPlain(summary.sumCostStats.avg, true)}</div>
+              <div class="text-right">${formatNumberPlain(summary.outcomeStats.avg, true)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const renderYearBarChart = () => {
+        const maxVal = Math.max(...summary.incomeMonthly, ...summary.outcomeMonthly, 1);
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold">So sánh Thu & Chi 12 tháng (${year})</span>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span> Thu nhập</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span> Tổng chi</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-12 gap-1.5 items-end h-32 pt-4">
+              ${MONTH_NAMES_SHORT.map((mName, idx) => {
+                const incH = Math.round((summary.incomeMonthly[idx] / maxVal) * 100);
+                const outH = Math.round((summary.outcomeMonthly[idx] / maxVal) * 100);
+                return `
+                  <div class="flex flex-col items-center gap-1 h-full justify-end">
+                    <div class="w-full flex items-end justify-center gap-0.5 h-24">
+                      <div style="height: ${Math.max(incH, summary.incomeMonthly[idx] > 0 ? 4 : 0)}%" class="w-1/2 bg-emerald-500 rounded-t-xs transition-all" title="Thu ${mName}: ${formatCurrency(summary.incomeMonthly[idx])}"></div>
+                      <div style="height: ${Math.max(outH, summary.outcomeMonthly[idx] > 0 ? 4 : 0)}%" class="w-1/2 bg-rose-500 rounded-t-xs transition-all" title="Chi ${mName}: ${formatCurrency(summary.outcomeMonthly[idx])}"></div>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-400">${mName}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      };
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Compact Toolbar & Summary KPIs -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+              <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+                <button onclick="changeFinanceYear(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <span class="px-2.5 text-sm font-extrabold tabular-nums">${year}</span>
+                <button onclick="changeFinanceYear(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Quick Yearly KPI Pills -->
+              <div class="hidden sm:flex items-center gap-2 text-xs tabular-nums">
+                <span class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">
+                  Thu năm: ${formatNumberPlain(summary.incomeStats.total, true)}
+                </span>
+                <span class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">
+                  Chi năm: ${formatNumberPlain(summary.outcomeStats.total, true)}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <!-- Compact Wish-list Trigger Button inside Finance -->
+              <button
+                onclick="switchTab('wishlist')"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 text-xs font-bold transition"
+              >
+                <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+                <span>Wish-list</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px]">${wishPendingCount}</span>
+              </button>
+
+              <!-- Mobile View Mode Toggle -->
+              <button
+                onclick="toggleMobileFinanceViewMode()"
+                class="md:hidden px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+              >
+                ${state.mobileFinanceViewMode === 'vertical' ? 'Bảng 12 cột' : 'Bảng dọc'}
+              </button>
+
+              <button
+                onclick="toggleFinanceCompact()"
+                class="hidden md:inline-flex px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-50 transition"
+              >
+                ${compact ? 'Số đầy đủ' : 'Rút gọn (M)'}
+              </button>
+
+              <button
+                onclick="toggleFinanceChart()"
+                class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                  state.financeShowChart
+                    ? 'bg-teal-50 border-teal-200 text-teal-700 dark:bg-teal-950 dark:border-teal-800 dark:text-teal-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }"
+              >
+                Biểu đồ
+              </button>
+
+              <button
+                onclick="openFinanceManageModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-50 transition"
+              >
+                Cấu hình mục
+              </button>
+
+              <button
+                onclick="openMonthlyBatchModal()"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition"
+              >
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <span>Nhập tháng</span>
+              </button>
+            </div>
+          </div>
+
+          ${state.financeShowChart ? renderYearBarChart() : ''}
+
+          <!-- Adaptive View: Mobile Vertical vs Desktop 15-Col Matrix -->
+          <div class="md:hidden">
+            ${state.mobileFinanceViewMode === 'vertical' ? renderMobileVerticalTable() : renderDesktopMatrix()}
+          </div>
+          <div class="hidden md:block">
+            ${renderDesktopMatrix()}
+          </div>
+        </div>
+      `;
+    }
+
+    function changeFinanceYear(delta) {
+      state.financeYear = (state.financeYear || new Date().getFullYear()) + delta;
+      inlineEditingCell = null;
+      saveState();
+      renderApp();
+    }
+
+    function toggleMobileFinanceViewMode() {
+      state.mobileFinanceViewMode = state.mobileFinanceViewMode === 'vertical' ? 'matrix' : 'vertical';
+      saveState();
+      renderApp();
+    }
+
+    function toggleFinanceCompact() {
+      state.financeCompact = !state.financeCompact;
+      saveState();
+      renderApp();
+    }
+
+    function toggleFinanceChart() {
+      state.financeShowChart = !state.financeShowChart;
+      saveState();
+      renderApp();
+    }
+
+    function toggleMobileFinanceMonth(mIdx) {
+      state.expandedMobileFinanceMonth = state.expandedMobileFinanceMonth === mIdx ? -1 : mIdx;
+      renderApp();
+    }
+
+    function startInlineCellEdit(catId, monthIdx) {
+      inlineEditingCell = { catId, monthIdx };
+      renderApp();
+      setTimeout(() => {
+        const inp = document.getElementById('inline-finance-input');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 20);
+    }
+
+    function handleInlineCellKey(e, catId, monthIdx) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitInlineCellEdit(catId, monthIdx);
+      } else if (e.key === 'Escape') {
+        inlineEditingCell = null;
+        renderApp();
+      }
+    }
+
+    function commitInlineCellEdit(catId, monthIdx) {
+      const inp = document.getElementById('inline-finance-input');
+      if (!inp) return;
+      const raw = inp.value.trim();
+      const cat = state.financeCategories.find((c) => c.id === catId);
+      if (cat) {
+        const vals = getCategoryYearValues(cat, state.financeYear);
+        if (raw.toLowerCase() === 'x') {
+          vals[monthIdx] = 'x';
+        } else {
+          const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+          vals[monthIdx] = Number.isFinite(parsed) ? parsed : 0;
+        }
+        saveState();
+      }
+      inlineEditingCell = null;
+      renderApp();
+    }
+
+    function openSingleCellModal(catId, monthIdx) {
+      const cat = state.financeCategories.find((c) => c.id === catId);
+      if (!cat) return;
+      const year = state.financeYear;
+      const vals = getCategoryYearValues(cat, year);
+      const currentVal = vals[monthIdx];
+      const noteKey = `${year}-${monthIdx}`;
+      const currentNote = cat.notes?.[noteKey] || '';
+
+      openModal(`
+        <form onsubmit="saveSingleCellModal(event, '${cat.id}', ${monthIdx})" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">${escapeHTML(cat.name)} — ${MONTH_NAMES_SHORT[monthIdx]} ${year}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Số tiền (hoặc nhập "x" nếu bỏ qua)</label>
+            <input id="single-cell-val" type="text" value="${currentVal === 0 ? '' : escapeHTML(String(currentVal))}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Ghi chú ô (hiển thị tam giác cam)</label>
+            <input id="single-cell-note" type="text" value="${escapeHTML(currentNote)}" placeholder="Ghi chú chi tiết khoản này..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white">Lưu ô</button>
+          </div>
+        </form>
+      `);
+      setTimeout(() => document.getElementById('single-cell-val')?.focus(), 50);
+    }
+
+    function openCellNoteModal(catId, monthIdx) {
+      openSingleCellModal(catId, monthIdx);
+    }
+
+    function saveSingleCellModal(e, catId, monthIdx) {
+      e.preventDefault();
+      const cat = state.financeCategories.find((c) => c.id === catId);
+      if (!cat) return;
+      const year = state.financeYear;
+      const raw = document.getElementById('single-cell-val')?.value.trim() || '';
+      const note = document.getElementById('single-cell-note')?.value.trim() || '';
+
+      const vals = getCategoryYearValues(cat, year);
+      if (raw.toLowerCase() === 'x') {
+        vals[monthIdx] = 'x';
+      } else {
+        const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+        vals[monthIdx] = Number.isFinite(parsed) ? parsed : 0;
+      }
+
+      if (!cat.notes) cat.notes = {};
+      const noteKey = `${year}-${monthIdx}`;
+      if (note) {
+        cat.notes[noteKey] = note;
+      } else {
+        delete cat.notes[noteKey];
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật số liệu', 'success');
+    }
+
+    function openMonthlyBatchModal(monthIdx = new Date().getMonth()) {
+      const year = state.financeYear;
+      const incomeCats = state.financeCategories.filter((c) => c.section === 'income');
+      const outcomeCats = state.financeCategories.filter((c) => c.section === 'outcome');
+
+      openModal(
+        `
+        <form onsubmit="saveMonthlyBatchModal(event)" class="p-5 sm:p-6 max-h-[88vh] overflow-y-auto space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-base">Nhập số liệu tháng</h3>
+              <select id="batch-month-select" onchange="openMonthlyBatchModal(Number(this.value))" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-xs font-extrabold">
+                ${MONTH_NAMES_SHORT.map(
+                  (mName, idx) => `<option value="${idx}" ${idx === monthIdx ? 'selected' : ''}>${mName} ${year}</option>`
+                ).join('')}
+              </select>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          ${
+            monthIdx > 0
+              ? `<div class="flex justify-end">
+                  <button type="button" onclick="copyPreviousMonthToBatch(${monthIdx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Sao chép từ ${MONTH_NAMES_SHORT[monthIdx - 1]}</span>
+                  </button>
+                </div>`
+              : ''
+          }
+
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold uppercase text-emerald-600">Income (Thu nhập)</div>
+            ${incomeCats
+              .map((cat) => {
+                const val = getCategoryYearValues(cat, year)[monthIdx];
+                return `
+                  <div class="flex items-center justify-between gap-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">${escapeHTML(cat.name)}</label>
+                    <input data-batch-cat="${cat.id}" type="text" value="${val === 0 ? '' : escapeHTML(String(val))}" placeholder="0" class="w-36 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-right text-xs font-bold tabular-nums" />
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div class="text-xs font-extrabold uppercase text-rose-600">Outcome (Chi tiêu & Tiết kiệm)</div>
+            ${outcomeCats
+              .map((cat) => {
+                const val = getCategoryYearValues(cat, year)[monthIdx];
+                return `
+                  <div class="flex items-center justify-between gap-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">${escapeHTML(cat.name)}</label>
+                    <input data-batch-cat="${cat.id}" type="text" value="${val === 0 ? '' : escapeHTML(String(val))}" placeholder="0 hoặc x" class="w-36 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-right text-xs font-bold tabular-nums" />
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white">Lưu cả tháng</button>
+          </div>
+        </form>
+        `,
+        'max-w-md'
+      );
+    }
+
+    function copyPreviousMonthToBatch(monthIdx) {
+      if (monthIdx <= 0) return;
+      const year = state.financeYear;
+      document.querySelectorAll('[data-batch-cat]').forEach((inp) => {
+        const catId = inp.getAttribute('data-batch-cat');
+        const cat = state.financeCategories.find((c) => c.id === catId);
+        if (cat) {
+          const prevVal = getCategoryYearValues(cat, year)[monthIdx - 1];
+          inp.value = prevVal === 0 ? '' : String(prevVal);
+        }
+      });
+      showToast(`Đã điền sẵn số liệu từ ${MONTH_NAMES_SHORT[monthIdx - 1]}`, 'info');
+    }
+
+    function saveMonthlyBatchModal(e) {
+      e.preventDefault();
+      const year = state.financeYear;
+      const monthIdx = Number(document.getElementById('batch-month-select')?.value || 0);
+      document.querySelectorAll('[data-batch-cat]').forEach((inp) => {
+        const catId = inp.getAttribute('data-batch-cat');
+        const cat = state.financeCategories.find((c) => c.id === catId);
+        if (cat) {
+          const raw = inp.value.trim();
+          const vals = getCategoryYearValues(cat, year);
+          if (raw.toLowerCase() === 'x') {
+            vals[monthIdx] = 'x';
+          } else {
+            const parsed = Number(raw.replace(/[^\d.-]/g, ''));
+            vals[monthIdx] = Number.isFinite(parsed) ? parsed : 0;
+          }
+        }
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Đã lưu số liệu ${MONTH_NAMES_SHORT[monthIdx]} ${year}`, 'success');
+    }
+
+    function openFinanceManageModal() {
+      openModal(
+        `
+        <div class="p-5 sm:p-6 max-h-[88vh] overflow-y-auto space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Cấu hình Hạng mục & Giới hạn</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold">Ngưỡng cảnh báo Sum chi phí:</span>
+            <input
+              type="number"
+              value="${state.financeSumLimit}"
+              onchange="updateFinanceSumLimit(this.value)"
+              class="w-32 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right text-xs font-bold tabular-nums"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            ${state.financeCategories
+              .map(
+                (cat) => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
+                  <div>
+                    <span class="font-bold">${escapeHTML(cat.name)}</span>
+                    <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded ${
+                      cat.section === 'income' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                    }">${cat.section === 'income' ? 'Income' : 'Outcome'}</span>
+                  </div>
+                  <button onclick="deleteFinanceRow('${cat.id}')" class="text-slate-400 hover:text-rose-600 p-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+
+          <form onsubmit="addFinanceRow(event)" class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div class="text-xs font-bold">Thêm dòng hạng mục mới</div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="new-fin-section" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                <option value="outcome">Outcome (Chi)</option>
+                <option value="income">Income (Thu)</option>
+              </select>
+              <input id="new-fin-name" type="text" required placeholder="Tên dòng (VD: Internet)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="new-fin-rule" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                <option value="none">Không cảnh báo màu</option>
+                <option value="max">Chi tối đa (&lt; Mức)</option>
+                <option value="min">Mục tiêu tối thiểu (&gt; Mức)</option>
+              </select>
+              <input id="new-fin-limit" type="number" placeholder="Mức giới hạn (VD: 500000)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <label class="flex items-center gap-2 text-xs font-medium">
+              <input id="new-fin-insum" type="checkbox" checked />
+              <span>Cộng vào dòng "Sum chi phí" (nếu là Outcome)</span>
+            </label>
+            <div class="flex justify-end">
+              <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold">+ Thêm dòng</button>
+            </div>
+          </form>
+        </div>
+        `,
+        'max-w-md'
+      );
+    }
+
+    function updateFinanceSumLimit(val) {
+      const n = Number(val);
+      if (Number.isFinite(n) && n >= 0) {
+        state.financeSumLimit = n;
+        saveState();
+        renderApp();
+      }
+    }
+
+    function addFinanceRow(e) {
+      e.preventDefault();
+      const section = document.getElementById('new-fin-section')?.value || 'outcome';
+      const name = document.getElementById('new-fin-name')?.value.trim();
+      if (!name) return;
+      const ruleType = document.getElementById('new-fin-rule')?.value || 'none';
+      const limit = Number(document.getElementById('new-fin-limit')?.value || 0);
+      const includeInSum = section === 'outcome' && Boolean(document.getElementById('new-fin-insum')?.checked);
+
+      state.financeCategories.push({
+        id: uid('fin'),
+        section,
+        name,
+        ruleType,
+        limit,
+        includeInSum,
+        values: { [state.financeYear]: Array(12).fill(0) },
+        notes: {},
+      });
+      saveState();
+      openFinanceManageModal();
+      renderApp();
+      showToast('Đã thêm hạng mục tài chính', 'success');
+    }
+
+    function deleteFinanceRow(catId) {
+      state.financeCategories = state.financeCategories.filter((c) => c.id !== catId);
+      saveState();
+      openFinanceManageModal();
+      renderApp();
+      showToast('Đã xóa hạng mục', 'info');
+    }
+
+    // =========================================================================
+    // 8. MODULE 3: HABITS (COMPACT WEEK GRID + FULL NAME + POPUP SUMMARY)
+    // =========================================================================
+    function isHabitCompletedOnDate(habit, dateStr) {
+      const val = Number(habit.logs?.[dateStr] || 0);
+      if (habit.type === 'boolean') return val >= 1;
+      return val >= (Number(habit.target) || 1);
+    }
+
+    function renderHabits() {
+      const today = getTodayStr();
+      const weekDates = getWeekDates(state.habitWeekOffset || 0);
+      const rangeLabel = `${weekDates[0].shortDate} – ${weekDates[6].shortDate}`;
+
+      return `
+        <div
+          ontouchstart="handleHabitTouchStart(event)"
+          ontouchend="handleHabitTouchEnd(event)"
+          class="space-y-3 animate-fade-in"
+        >
+          <!-- Top Bar -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">Habits</h2>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <div class="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-0.5">
+                <button onclick="changeHabitWeek(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="resetHabitWeekToCurrent()" class="px-2 py-1 text-[11px] font-bold">
+                  ${state.habitWeekOffset === 0 ? 'Tuần này' : rangeLabel}
+                </button>
+                <button onclick="changeHabitWeek(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <button
+                onclick="openHabitModal()"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+              >
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Thêm</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Compact Weekly Tracking Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+            <div class="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200/70 dark:border-slate-800">
+              <div class="flex-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                Thói quen (chạm tên để xem tổng kết)
+              </div>
+              <div class="grid grid-cols-7 gap-1 w-[196px] sm:w-[252px] shrink-0 text-center">
+                ${weekDates
+                  .map(
+                    (d) => `
+                    <div class="flex flex-col items-center leading-tight ${
+                      d.dateStr === today ? 'text-emerald-600 dark:text-emerald-400 font-extrabold' : 'text-slate-400 font-semibold'
+                    }">
+                      <span class="text-[10px]">${d.dayShort}</span>
+                      <span class="text-[9px] tabular-nums">${d.dayNum}</span>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
+              ${
+                state.habits.length === 0
+                  ? `<div class="py-12 text-center text-xs text-slate-400">Chưa có thói quen nào. Bấm "+ Thêm" ở góc phải trên để tạo mới!</div>`
+                  : state.habits
+                      .map((h) => {
+                        const c = HABIT_COLOR_MAP[h.color] || HABIT_COLOR_MAP.emerald;
+                        return `
+                          <div class="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
+                            <div class="flex-1 min-w-0 pr-1 flex items-start justify-between gap-1">
+                              <button
+                                onclick="openHabitSummaryModal('${h.id}')"
+                                class="text-left group flex items-start gap-2"
+                              >
+                                <span class="mt-1.5 w-2 h-2 rounded-full ${c.dot} shrink-0"></span>
+                                <div>
+                                  <div class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 leading-snug break-words">
+                                    ${escapeHTML(h.name)}
+                                  </div>
+                                  ${
+                                    h.type === 'score'
+                                      ? `<div class="text-[10px] text-slate-400">Mục tiêu: ${h.target} ${escapeHTML(h.unit || '')}</div>`
+                                      : ''
+                                  }
+                                </div>
+                              </button>
+                              <button
+                                onclick="openHabitModal('${h.id}')"
+                                title="Sửa thói quen"
+                                class="p-1 rounded-lg text-slate-300 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-300 shrink-0"
+                              >
+                                <i data-lucide="pencil" class="w-3 h-3"></i>
+                              </button>
+                            </div>
+
+                            <div class="grid grid-cols-7 gap-1 w-[196px] sm:w-[252px] shrink-0">
+                              ${weekDates
+                                .map((d) => {
+                                  const val = Number(h.logs?.[d.dateStr] || 0);
+                                  const done = isHabitCompletedOnDate(h, d.dateStr);
+                                  const isToday = d.dateStr === today;
+
+                                  return `
+                                    <button
+                                      onclick="handleHabitCellClick('${h.id}', '${d.dateStr}')"
+                                      title="${d.dayFull} (${d.shortDate})"
+                                      class="h-7 sm:h-8 rounded-lg flex items-center justify-center text-[10px] font-extrabold tabular-nums transition ${
+                                        done
+                                          ? `${c.bg} text-white shadow-2xs`
+                                          : val > 0
+                                          ? `${c.softBg} ${c.text} border ${c.border}`
+                                          : isToday
+                                          ? 'bg-slate-100 dark:bg-slate-800 ring-1 ring-emerald-400/70 text-slate-400'
+                                          : 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-300 dark:text-slate-600 hover:bg-slate-200/70'
+                                      }"
+                                    >
+                                      ${
+                                        h.type === 'boolean'
+                                          ? done
+                                            ? '✓'
+                                            : ''
+                                          : val > 0
+                                          ? val >= 1000
+                                            ? `${(val / 1000).toFixed(1).replace(/\.0$/, '')}k`
+                                            : val
+                                          : ''
+                                      }
+                                    </button>
+                                  `;
+                                })
+                                .join('')}
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join('')
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleHabitTouchStart(e) {
+      if (e.touches && e.touches[0]) {
+        habitTouchStartX = e.touches[0].clientX;
+      }
+    }
+
+    function handleHabitTouchEnd(e) {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      const diffX = e.changedTouches[0].clientX - habitTouchStartX;
+      if (Math.abs(diffX) > 65) {
+        changeHabitWeek(diffX < 0 ? 1 : -1);
+      }
+    }
+
+    function changeHabitWeek(delta) {
+      state.habitWeekOffset = (state.habitWeekOffset || 0) + delta;
+      saveState();
+      renderApp();
+    }
+
+    function resetHabitWeekToCurrent() {
+      state.habitWeekOffset = 0;
+      saveState();
+      renderApp();
+    }
+
+    function handleHabitCellClick(habitId, dateStr) {
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      if (!habit.logs) habit.logs = {};
+
+      if (habit.type === 'boolean') {
+        habit.logs[dateStr] = Number(habit.logs[dateStr] || 0) >= 1 ? 0 : 1;
+        saveState();
+        renderApp();
+      } else {
+        const curVal = Number(habit.logs[dateStr] || 0);
+        openModal(`
+          <form onsubmit="saveHabitScoreEntry(event, '${habit.id}', '${dateStr}')" class="p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 class="font-bold text-base">${escapeHTML(habit.name)}</h3>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p class="text-xs text-slate-500">Ngày ${formatDisplayDate(dateStr)} • Mục tiêu: ${habit.target} ${escapeHTML(habit.unit || '')}</p>
+            <div>
+              <input id="habit-score-input" type="number" step="any" min="0" value="${curVal}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base font-extrabold tabular-nums" />
+              <div class="flex gap-2 mt-2">
+                <button type="button" onclick="document.getElementById('habit-score-input').value = ${habit.target}" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold">
+                  Đạt mục tiêu (${habit.target})
+                </button>
+                <button type="button" onclick="document.getElementById('habit-score-input').value = 0" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 text-xs font-semibold">
+                  Đặt về 0
+                </button>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">Lưu điểm</button>
+            </div>
+          </form>
+        `);
+        setTimeout(() => {
+          const inp = document.getElementById('habit-score-input');
+          if (inp) {
+            inp.focus();
+            inp.select();
+          }
+        }, 50);
+      }
+    }
+
+    function saveHabitScoreEntry(e, habitId, dateStr) {
+      e.preventDefault();
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      const val = Number(document.getElementById('habit-score-input')?.value || 0);
+      if (!habit.logs) habit.logs = {};
+      habit.logs[dateStr] = val;
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    function openHabitModal(habitId = null) {
+      const existing = habitId ? state.habits.find((h) => h.id === habitId) : null;
+      const selectedColor = existing?.color || 'emerald';
+      const selectedType = existing?.type || 'boolean';
+
+      openModal(`
+        <form onsubmit="saveHabitForm(event, '${existing ? existing.id : ''}')" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">${existing ? 'Chỉnh sửa thói quen' : 'Thêm thói quen mới'}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tên thói quen *</label>
+            <input id="habit-form-name" type="text" required value="${existing ? escapeHTML(existing.name) : ''}" placeholder="VD: Chạy bộ 5km, Đọc sách..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Hình thức theo dõi</label>
+            <select
+              id="habit-form-type"
+              onchange="document.getElementById('habit-score-fields').classList.toggle('hidden', this.value !== 'score')"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+            >
+              <option value="boolean" ${selectedType === 'boolean' ? 'selected' : ''}>Yes / No (1 chạm hoàn thành)</option>
+              <option value="score" ${selectedType === 'score' ? 'selected' : ''}>Theo điểm / Định lượng (ml, km, điểm...)</option>
+            </select>
+          </div>
+
+          <div id="habit-score-fields" class="grid grid-cols-2 gap-3 ${selectedType === 'score' ? '' : 'hidden'}">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Mục tiêu / ngày</label>
+              <input id="habit-form-target" type="number" min="1" value="${existing?.target || 10}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Đơn vị</label>
+              <input id="habit-form-unit" type="text" value="${escapeHTML(existing?.unit || 'điểm')}" placeholder="VD: ml, phút, điểm" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1.5">Màu hiển thị</label>
+            <div class="flex items-center gap-2.5">
+              ${Object.keys(HABIT_COLOR_MAP)
+                .map(
+                  (col) => `
+                  <label class="cursor-pointer">
+                    <input type="radio" name="habit-color" value="${col}" ${selectedColor === col ? 'checked' : ''} class="peer sr-only" />
+                    <span class="block w-7 h-7 rounded-full ${HABIT_COLOR_MAP[col].bg} ring-offset-2 dark:ring-offset-slate-900 peer-checked:ring-2 peer-checked:ring-slate-800 dark:peer-checked:ring-white transition"></span>
+                  </label>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            ${
+              existing
+                ? `<button type="button" onclick="deleteHabit('${existing.id}')" class="text-xs font-semibold text-rose-500 hover:underline">Xóa thói quen</button>`
+                : `<span></span>`
+            }
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">${existing ? 'Cập nhật' : 'Tạo thói quen'}</button>
+            </div>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveHabitForm(e, habitId) {
+      e.preventDefault();
+      const name = document.getElementById('habit-form-name')?.value.trim();
+      if (!name) return;
+      const type = document.getElementById('habit-form-type')?.value || 'boolean';
+      const target = type === 'score' ? Math.max(1, Number(document.getElementById('habit-form-target')?.value || 10)) : 1;
+      const unit = type === 'score' ? document.getElementById('habit-form-unit')?.value.trim() || 'điểm' : 'lần';
+      const color = document.querySelector('input[name="habit-color"]:checked')?.value || 'emerald';
+
+      if (habitId) {
+        const h = state.habits.find((item) => item.id === habitId);
+        if (h) {
+          h.name = name;
+          h.type = type;
+          h.target = target;
+          h.unit = unit;
+          h.color = color;
+        }
+        showToast('Đã cập nhật thói quen', 'success');
+      } else {
+        state.habits.push({
+          id: uid('habit'),
+          name,
+          type,
+          target,
+          unit,
+          color,
+          logs: {},
+        });
+        showToast('Đã thêm thói quen mới', 'success');
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+    }
+
+    function deleteHabit(habitId) {
+      state.habits = state.habits.filter((h) => h.id !== habitId);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã xóa thói quen', 'info');
+    }
+
+    function openHabitSummaryModal(habitId, year = new Date().getFullYear(), monthIndex = new Date().getMonth()) {
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (!habit) return;
+      const c = HABIT_COLOR_MAP[habit.color] || HABIT_COLOR_MAP.emerald;
+
+      const firstDayObj = new Date(year, monthIndex, 1);
+      const jsDow = firstDayObj.getDay();
+      const startOffset = jsDow === 0 ? 6 : jsDow - 1;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+      const weekdayDoneCounts = Array(7).fill(0);
+      const weekdayTotalCounts = Array(7).fill(0);
+      let monthCompletedDays = 0;
+      let monthTotalPoints = 0;
+
+      const calendarCells = [];
+      for (let i = 0; i < startOffset; i++) {
+        calendarCells.push({ empty: true });
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dtStr = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dowIdx = (startOffset + d - 1) % 7;
+        const val = Number(habit.logs?.[dtStr] || 0);
+        const done = isHabitCompletedOnDate(habit, dtStr);
+
+        weekdayTotalCounts[dowIdx]++;
+        if (done) {
+          weekdayDoneCounts[dowIdx]++;
+          monthCompletedDays++;
+        }
+        monthTotalPoints += val;
+
+        calendarCells.push({
+          empty: false,
+          dayNum: d,
+          dateStr: dtStr,
+          val,
+          done,
+        });
+      }
+
+      const yearlyMonthValues = Array(12).fill(0);
+      Object.entries(habit.logs || {}).forEach(([dStr, rawV]) => {
+        const [y, m] = dStr.split('-').map(Number);
+        if (y === year && m >= 1 && m <= 12) {
+          const v = Number(rawV || 0);
+          if (habit.type === 'boolean') {
+            if (v >= 1) yearlyMonthValues[m - 1] += 1;
+          } else {
+            yearlyMonthValues[m - 1] += v;
+          }
+        }
+      });
+      const maxBarVal = Math.max(...yearlyMonthValues, 1);
+
+      openModal(
+        `
+        <div class="p-5 sm:p-6 max-h-[90vh] overflow-y-auto space-y-5">
+          <!-- Header -->
+          <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full ${c.dot} shrink-0"></span>
+              <div>
+                <h3 class="font-extrabold text-base leading-snug">${escapeHTML(habit.name)}</h3>
+                <p class="text-xs text-slate-400">
+                  Tháng ${monthIndex + 1}/${year}: <strong class="${c.text}">${monthCompletedDays}/${daysInMonth} ngày đạt</strong>
+                  ${habit.type === 'score' ? ` • Tổng ${monthTotalPoints.toLocaleString('vi-VN')} ${escapeHTML(habit.unit || '')}` : ''}
+                </p>
+              </div>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Month Calendar Grid (7 Columns: T2 -> CN) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Lịch tháng ${MONTH_NAMES_SHORT[monthIndex]} ${year} (T2 → CN)
+              </span>
+              <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
+                <button type="button" onclick="changeHabitSummaryModalMonth('${habit.id}', ${year}, ${monthIndex}, -1)" class="p-1 rounded hover:bg-white dark:hover:bg-slate-700">
+                  <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <span class="px-2 text-xs font-bold">${MONTH_NAMES_SHORT[monthIndex]}</span>
+                <button type="button" onclick="changeHabitSummaryModalMonth('${habit.id}', ${year}, ${monthIndex}, 1)" class="p-1 rounded hover:bg-white dark:hover:bg-slate-700">
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-extrabold text-slate-500">
+              ${DAY_LABELS_SHORT.map((d) => `<div class="py-1">${d}</div>`).join('')}
+            </div>
+
+            <div class="grid grid-cols-7 gap-1">
+              ${calendarCells
+                .map((cell) => {
+                  if (cell.empty) {
+                    return `<div class="h-8 rounded-lg"></div>`;
+                  }
+                  return `
+                    <div
+                      title="${formatDisplayDate(cell.dateStr)}: ${cell.val}"
+                      class="h-8 rounded-lg flex flex-col items-center justify-center text-[11px] font-bold tabular-nums ${
+                        cell.done
+                          ? `${c.bg} text-white`
+                          : cell.val > 0
+                          ? `${c.softBg} ${c.text}`
+                          : 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-400'
+                      }"
+                    >
+                      <span>${cell.dayNum}</span>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 pt-1 border-t border-slate-100 dark:border-slate-800 text-center">
+              ${DAY_LABELS_SHORT.map(
+                (lbl, idx) => `
+                  <div class="text-[10px] font-bold tabular-nums ${weekdayDoneCounts[idx] > 0 ? c.text : 'text-slate-400'}">
+                    ${weekdayDoneCounts[idx]}/${weekdayTotalCounts[idx]}
+                  </div>
+                `
+              ).join('')}
+            </div>
+          </div>
+
+          <!-- Yearly Bar Chart (Jan -> Dec) -->
+          <div class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Tổng kết năm ${year} (${habit.type === 'boolean' ? 'số ngày đạt' : `tổng ${escapeHTML(habit.unit || 'điểm')}`})
+              </span>
+              <span class="text-[11px] text-slate-400">Chạm cột để xem tháng</span>
+            </div>
+
+            <div class="grid grid-cols-12 gap-1.5 items-end h-32 pt-4 px-1 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl p-2.5">
+              ${MONTH_NAMES_SHORT.map((mName, mIdx) => {
+                const v = yearlyMonthValues[mIdx];
+                const hPct = Math.round((v / maxBarVal) * 100);
+                const isSelectedMonth = mIdx === monthIndex;
+                return `
+                  <button
+                    type="button"
+                    onclick="selectHabitSummaryModalMonth('${habit.id}', ${year}, ${mIdx})"
+                    class="flex flex-col items-center justify-end h-full gap-1 group"
+                  >
+                    <span class="text-[9px] font-bold tabular-nums ${isSelectedMonth ? c.text : 'text-slate-400'}">
+                      ${v > 0 ? (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v) : ''}
+                    </span>
+                    <div class="w-full flex-1 flex items-end justify-center">
+                      <div
+                        style="height: ${Math.max(hPct, v > 0 ? 8 : 3)}%"
+                        class="w-full max-w-[18px] rounded-t-md transition-all ${
+                          v > 0
+                            ? `${c.bar} ${isSelectedMonth ? 'ring-2 ring-offset-1 ring-slate-800 dark:ring-white' : 'opacity-80 group-hover:opacity-100'}`
+                            : 'bg-slate-200 dark:bg-slate-700'
+                        }"
+                      ></div>
+                    </div>
+                    <span class="text-[9px] font-extrabold ${isSelectedMonth ? 'text-slate-900 dark:text-white underline' : 'text-slate-400'}">
+                      ${mName}
+                    </span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+        `,
+        'max-w-lg'
+      );
+    }
+
+    function changeHabitSummaryModalMonth(habitId, year, monthIndex, delta) {
+      let newMonth = monthIndex + delta;
+      let newYear = year;
+      if (newMonth < 0) {
+        newMonth = 11;
+        newYear--;
+      } else if (newMonth > 11) {
+        newMonth = 0;
+        newYear++;
+      }
+      openHabitSummaryModal(habitId, newYear, newMonth);
+    }
+
+    function selectHabitSummaryModalMonth(habitId, year, monthIndex) {
+      openHabitSummaryModal(habitId, year, monthIndex);
+    }
+
+    // =========================================================================
+    // 9. MODULE 4: WISH-LIST (ACCESSED VIA BUTTON INSIDE FINANCE, 2-COL MOBILE)
+    // =========================================================================
+    function renderWishlist() {
+      let items = [...state.wishlist];
+      if (state.wishlistFilter === 'pending') {
+        items = items.filter((i) => !i.purchased);
+      } else if (state.wishlistFilter === 'purchased') {
+        items = items.filter((i) => i.purchased);
+      }
+
+      if (state.wishlistSort === 'price_asc') {
+        items.sort((a, b) => (a.price || 0) - (b.price || 0));
+      } else if (state.wishlistSort === 'price_desc') {
+        items.sort((a, b) => (b.price || 0) - (a.price || 0));
+      }
+
+      const pendingTotal = state.wishlist
+        .filter((i) => !i.purchased)
+        .reduce((acc, i) => acc + (Number(i.price) || 0), 0);
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Header with Back to Finance -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5">
+              <button
+                onclick="switchTab('finance')"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-slate-50 transition"
+              >
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span>Finance</span>
+              </button>
+              <div>
+                <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">Wish-list</h2>
+                <p class="text-[11px] text-slate-400">Tổng ấp ủ: <strong class="text-amber-600 dark:text-amber-400">${formatCurrency(pendingTotal)}</strong></p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <select
+                onchange="setWishlistFilter(this.value)"
+                class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+              >
+                <option value="all" ${state.wishlistFilter === 'all' ? 'selected' : ''}>Tất cả (${state.wishlist.length})</option>
+                <option value="pending" ${state.wishlistFilter === 'pending' ? 'selected' : ''}>Đang ấp ủ</option>
+                <option value="purchased" ${state.wishlistFilter === 'purchased' ? 'selected' : ''}>Đã mua</option>
+              </select>
+
+              <select
+                onchange="setWishlistSort(this.value)"
+                class="hidden sm:block px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+              >
+                <option value="newest" ${state.wishlistSort === 'newest' ? 'selected' : ''}>Mới nhất</option>
+                <option value="price_asc" ${state.wishlistSort === 'price_asc' ? 'selected' : ''}>Giá tăng dần</option>
+                <option value="price_desc" ${state.wishlistSort === 'price_desc' ? 'selected' : ''}>Giá giảm dần</option>
+              </select>
+
+              <button
+                onclick="openAddWishlistModal()"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition"
+              >
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Thêm món</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2-Column Grid on Mobile, 3-4 Columns on Desktop -->
+          ${
+            items.length === 0
+              ? `<div class="py-16 text-center text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                  Chưa có món đồ nào trong danh sách này.
+                </div>`
+              : `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                  ${items
+                    .map(
+                      (item) => `
+                      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs ${
+                        item.purchased ? 'opacity-70' : ''
+                      }">
+                        <div>
+                          <div class="relative aspect-[4/3] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <img
+                              src="${escapeHTML(item.image || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80')}"
+                              alt="${escapeHTML(item.name)}"
+                              class="w-full h-full object-cover"
+                            />
+                            <button
+                              onclick="deleteWishlistItem('${item.id}')"
+                              title="Xóa"
+                              class="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/60 text-white hover:bg-rose-600 transition"
+                            >
+                              <i data-lucide="trash-2" class="w-3 h-3"></i>
+                            </button>
+                            ${
+                              item.purchased
+                                ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold">Đã mua</span>`
+                                : ''
+                            }
+                          </div>
+                          <div class="p-3 space-y-1">
+                            <h3 class="text-xs sm:text-sm font-bold leading-snug line-clamp-2 ${item.purchased ? 'line-through text-slate-400' : ''}">
+                              ${escapeHTML(item.name)}
+                            </h3>
+                            <div class="text-xs sm:text-sm font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                              ${formatCurrency(item.price)}
+                            </div>
+                            ${item.note ? `<p class="text-[11px] text-slate-400 line-clamp-1">${escapeHTML(item.note)}</p>` : ''}
+                          </div>
+                        </div>
+
+                        <div class="px-3 pb-3">
+                          <button
+                            onclick="toggleWishlistPurchased('${item.id}')"
+                            class="w-full py-1.5 rounded-xl text-[11px] font-bold transition ${
+                              item.purchased
+                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                            }"
+                          >
+                            ${item.purchased ? 'Ấp ủ lại' : '✓ Đã mua'}
+                          </button>
+                        </div>
+                      </div>
+                    `
+                    )
+                    .join('')}
+                </div>`
+          }
+        </div>
+      `;
+    }
+
+    function setWishlistFilter(val) {
+      state.wishlistFilter = val;
+      renderApp();
+    }
+
+    function setWishlistSort(val) {
+      state.wishlistSort = val;
+      renderApp();
+    }
+
+    function openAddWishlistModal() {
+      openModal(`
+        <form onsubmit="addWishlistItem(event)" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Thêm món đồ ấp ủ</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tên món đồ *</label>
+            <input id="wish-name" type="text" required placeholder="VD: Máy đọc sách Kindle Paperwhite" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Giá tiền dự kiến (VNĐ) *</label>
+            <input id="wish-price" type="number" required min="0" placeholder="VD: 3500000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Link ảnh hoặc chọn ảnh từ máy</label>
+            <input id="wish-image-url" type="text" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs mb-2" />
+            <input type="file" accept="image/*" onchange="previewLocalWishImage(this)" class="text-xs text-slate-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Ghi chú</label>
+            <input id="wish-note" type="text" placeholder="Màu sắc, nơi bán..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">Thêm vào Wish-list</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function previewLocalWishImage(input) {
+      if (!input.files || !input.files[0]) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const urlInp = document.getElementById('wish-image-url');
+        if (urlInp) urlInp.value = ev.target.result;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+
+    function addWishlistItem(e) {
+      e.preventDefault();
+      const name = document.getElementById('wish-name')?.value.trim();
+      if (!name) return;
+      const price = Number(document.getElementById('wish-price')?.value || 0);
+      const image = document.getElementById('wish-image-url')?.value.trim() || '';
+      const note = document.getElementById('wish-note')?.value.trim() || '';
+
+      state.wishlist.unshift({
+        id: uid('wish'),
+        name,
+        price,
+        image,
+        note,
+        purchased: false,
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã thêm món vào Wish-list', 'success');
+    }
+
+    function deleteWishlistItem(wishId) {
+      state.wishlist = state.wishlist.filter((w) => w.id !== wishId);
+      saveState();
+      renderApp();
+      showToast('Đã xóa khỏi Wish-list', 'info');
+    }
+
+    function toggleWishlistPurchased(wishId) {
+      const item = state.wishlist.find((w) => w.id === wishId);
+      if (!item) return;
+      item.purchased = !item.purchased;
+      saveState();
+      renderApp();
+
+      if (item.purchased && item.price > 0) {
+        const curMonthIdx = new Date().getMonth();
+        openModal(`
+          <div class="p-6 space-y-4">
+            <h3 class="font-bold text-base">Đã mua "${escapeHTML(item.name)}" 🎉</h3>
+            <p class="text-xs text-slate-500">
+              Bạn có muốn cộng thêm <strong>${formatCurrency(item.price)}</strong> vào mục <strong>Other / Mua sắm</strong> trong bảng Finance tháng <strong>${MONTH_NAMES_SHORT[curMonthIdx]}</strong> không?
+            </p>
+            <div class="flex justify-end gap-2 pt-2">
+              <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Không cần</button>
+              <button onclick="logWishlistToFinance('${item.id}')" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white">Ghi vào Finance</button>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    function logWishlistToFinance(wishId) {
+      const item = state.wishlist.find((w) => w.id === wishId);
+      if (!item) return;
+      const year = state.financeYear || new Date().getFullYear();
+      const monthIdx = new Date().getMonth();
+
+      let targetCat = state.financeCategories.find((c) => c.section === 'outcome' && c.name.toLowerCase().includes('other'));
+      if (!targetCat) {
+        targetCat = state.financeCategories.find((c) => c.section === 'outcome');
+      }
+      if (targetCat) {
+        const vals = getCategoryYearValues(targetCat, year);
+        vals[monthIdx] = getNumericCellVal(vals[monthIdx]) + (Number(item.price) || 0);
+        if (!targetCat.notes) targetCat.notes = {};
+        const nk = `${year}-${monthIdx}`;
+        targetCat.notes[nk] = targetCat.notes[nk] ? `${targetCat.notes[nk]}; ${item.name}` : item.name;
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Đã ghi ${formatCurrency(item.price)} vào Finance!`, 'success');
+    }
+
+    // =========================================================================
+    // 10. ROOT RENDERER & GLOBAL EVENT EXPORTS
+    // =========================================================================
+    function renderApp() {
+      const container = document.getElementById('app-content');
+      if (!container) return;
+
+      switch (state.activeTab) {
+        case 'tasks':
+          container.innerHTML = renderTasks();
+          break;
+        case 'schedule':
+          container.innerHTML = renderSchedule();
+          break;
+        case 'habits':
+          container.innerHTML = renderHabits();
+          break;
+        case 'finance':
+          container.innerHTML = renderFinance();
+          break;
+        case 'wishlist':
+          container.innerHTML = renderWishlist();
+          break;
+        case 'overview':
+        default:
+          container.innerHTML = renderOverview();
+          break;
+      }
+
+      updateNavBadges();
+      updateSyncIndicators();
+      lucide.createIcons();
+    }
+
+    Object.assign(window, {
+      closeModal,
+      toggleDarkMode,
+      switchTab,
+      exportData,
+      importDataFromFile,
+      confirmResetDemo,
+      resetDemoState,
+      openCloudSyncModal,
+      switchSyncVault,
+      disconnectSyncVault,
+      applyCustomFirebaseConfig,
+      copyTextToClipboard,
+      openAddTaskModal,
+      toggleTaskComplete,
+      openEditTaskModal,
+      toggleTaskPriority,
+      deleteTask,
+      toggleShowCompletedTasks,
+      clearCompletedTasks,
+      saveNewTask,
+      saveEditedTask,
+      changeScheduleWeek,
+      resetScheduleWeek,
+      toggleScheduleHideWeekend,
+      toggleScheduleIncludePersonal,
+      carryOverPendingToNextWeek,
+      openWeeklyReportModal,
+      openChangeCompletedDateModal,
+      completeTaskOnDate,
+      openQuickWorkLogModal,
+      saveQuickWorkLog,
+      saveCompletedDateChange,
+      copyWeeklyReportText,
+      changeFinanceYear,
+      toggleMobileFinanceViewMode,
+      toggleFinanceCompact,
+      toggleFinanceChart,
+      openFinanceManageModal,
+      openMonthlyBatchModal,
+      toggleMobileFinanceMonth,
+      openSingleCellModal,
+      startInlineCellEdit,
+      handleInlineCellKey,
+      commitInlineCellEdit,
+      openCellNoteModal,
+      saveSingleCellModal,
+      copyPreviousMonthToBatch,
+      saveMonthlyBatchModal,
+      updateFinanceSumLimit,
+      addFinanceRow,
+      deleteFinanceRow,
+      changeHabitWeek,
+      resetHabitWeekToCurrent,
+      openHabitModal,
+      handleHabitTouchStart,
+      handleHabitTouchEnd,
+      openHabitSummaryModal,
+      deleteHabit,
+      handleHabitCellClick,
+      changeHabitSummaryModalMonth,
+      selectHabitSummaryModalMonth,
+      saveHabitScoreEntry,
+      saveHabitForm,
+      openAddWishlistModal,
+      setWishlistFilter,
+      setWishlistSort,
+      deleteWishlistItem,
+      toggleWishlistPurchased,
+      addWishlistItem,
+      previewLocalWishImage,
+      logWishlistToFinance,
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyDarkModeClass();
+      renderApp();
+      initCloudSync();
+    });
+  </script>
+</body>
+</html>
