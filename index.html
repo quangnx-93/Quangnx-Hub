@@ -265,17 +265,13 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <script type="module">
-    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+  <script>
     // =========================================================================
     // 0. GITHUB PAGES SELF-HOST CONFIG
     // Dán firebaseConfig của bạn và đặt tên kho dữ liệu riêng (DEFAULT_SYNC_VAULT)
     // để mọi thiết bị (Điện thoại, Laptop) mở link là tự động đồng bộ realtime!
     // =========================================================================
-   const DEFAULT_FIREBASE_CONFIG = {
+const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDJm9-t-9bs5AKVA_0psJanNdZL7M7M_qM",
   authDomain: "quangnx-hub.firebaseapp.com",
   projectId: "quangnx-hub",
@@ -464,24 +460,23 @@
       });
     }
 
-    // Smart Vietnamese -> English work task translator for Weekly Report
     function translateWorkTaskToEn(viText) {
       if (!viText) return '';
       let text = viText.trim();
 
       const exactPhrases = [
-        [/chốt số liệu thu chi cuối tháng trong finance/gi, 'Finalize month-end income and expense figures in Finance'],
-        [/gửi bản đề xuất dự án q4 cho team/gi, 'Send Q4 project proposal to the team'],
-        [/rà soát luồng đồng bộ dữ liệu trên điện thoại/gi, 'Review data synchronization flow on mobile'],
-        [/hoàn thiện bản đề xuất tính năng mới cho team/gi, 'Complete new feature proposal for the team'],
-        [/họp rà soát tiến độ đầu tuần/gi, 'Weekly kickoff progress review meeting'],
-        [/đối soát chứng từ/gi, 'reconcile accounting documents'],
-        [/xử lý yêu cầu hỗ trợ từ bộ phận cskh/gi, 'Handle support requests from Customer Service'],
-        [/gửi tài liệu đặc tả cho đội kỹ thuật/gi, 'Send specification documents to the engineering team'],
-        [/kiểm thử luồng dữ liệu báo cáo tự động/gi, 'Test automated reporting data flow'],
-        [/tổng hợp số liệu & lập báo cáo tuần/gi, 'Consolidate metrics and prepare weekly report'],
-        [/tổng hợp số liệu và lập báo cáo tuần/gi, 'Consolidate metrics and prepare weekly report'],
-        [/hoàn thiện cấu trúc bảng tổng hợp tài chính 12 tháng/gi, 'Finalize 12-month financial summary table structure'],
+        [/chốt số liệu thu chi cuối tháng trong finance/i, 'Finalize month-end income and expense figures in Finance'],
+        [/gửi bản đề xuất dự án q4 cho team/i, 'Send Q4 project proposal to the team'],
+        [/rà soát luồng đồng bộ dữ liệu trên điện thoại/i, 'Review data synchronization flow on mobile'],
+        [/hoàn thiện bản đề xuất tính năng mới cho team/i, 'Complete new feature proposal for the team'],
+        [/họp rà soát tiến độ đầu tuần/i, 'Weekly kickoff progress review meeting'],
+        [/đối soát chứng từ/i, 'reconcile accounting documents'],
+        [/xử lý yêu cầu hỗ trợ từ bộ phận cskh/i, 'Handle support requests from Customer Service'],
+        [/gửi tài liệu đặc tả cho đội kỹ thuật/i, 'Send specification documents to the engineering team'],
+        [/kiểm thử luồng dữ liệu báo cáo tự động/i, 'Test automated reporting data flow'],
+        [/tổng hợp số liệu & lập báo cáo tuần/i, 'Consolidate metrics and prepare weekly report'],
+        [/tổng hợp số liệu và lập báo cáo tuần/i, 'Consolidate metrics and prepare weekly report'],
+        [/hoàn thiện cấu trúc bảng tổng hợp tài chính 12 tháng/i, 'Finalize 12-month financial summary table structure'],
       ];
 
       for (const [pattern, replacement] of exactPhrases) {
@@ -866,7 +861,7 @@
 
     let state = createDemoState();
     let inlineEditingCell = null;
-    let habitTouchStartX = 0;
+    window.habitTouchStartX = 0;
     let draggedScheduleTaskId = null;
     let expandedSubtaskTaskIds = new Set();
     let modalDraftSubtasks = [];
@@ -876,31 +871,31 @@
     const VAULT_STORAGE_KEY = 'quangnx_hub_vault_id';
     let fbDb = null;
     let fbAuth = null;
+    let fbFirestoreFns = null;
     let fbUnsubscribe = null;
-    let syncStatus = 'connecting'; // 'connecting' | 'synced' | 'saving' | 'offline'
+    let syncStatus = 'offline';
     let lastSyncedTimeStr = '';
     let activeVaultId = DEFAULT_SYNC_VAULT;
     let isApplyingRemoteSnapshot = false;
     let pendingCloudSaveTimer = null;
+    let cloudSyncDisabledByRules = false;
 
     function getResolvedFirebaseConfig() {
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         try {
           return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
         } catch (e) {
-          console.warn('Invalid __firebase_config', e);
+          return null;
         }
       }
       if (DEFAULT_FIREBASE_CONFIG && typeof DEFAULT_FIREBASE_CONFIG === 'object') {
         return DEFAULT_FIREBASE_CONFIG;
       }
-      const savedCfg = localStorage.getItem('quangnx_hub_custom_fb_config');
-      if (savedCfg) {
-        try {
-          return JSON.parse(savedCfg);
-        } catch (e) {
-          return null;
-        }
+      try {
+        const savedCfg = localStorage.getItem('quangnx_hub_custom_fb_config');
+        if (savedCfg) return JSON.parse(savedCfg);
+      } catch (e) {
+        return null;
       }
       return null;
     }
@@ -925,9 +920,7 @@
         if (savedVault && savedVault.trim()) {
           activeVaultId = savedVault.trim();
         }
-      } catch (e) {
-        console.warn('Cache load skipped', e);
-      }
+      } catch (e) {}
     }
 
     function updateSyncIndicators() {
@@ -940,7 +933,7 @@
         connecting: { dot: 'bg-amber-400 animate-pulse', desk: 'Đang kết nối...', mob: 'Sync...' },
         saving: { dot: 'bg-blue-500 animate-pulse', desk: 'Đang lưu Cloud...', mob: 'Lưu...' },
         synced: { dot: 'bg-emerald-500', desk: 'Đã lưu Cloud ✓', mob: 'Live ✓' },
-        offline: { dot: 'bg-slate-400', desk: 'Lưu cục bộ (Offline)', mob: 'Local' },
+        offline: { dot: 'bg-slate-400', desk: 'Lưu cục bộ (Local)', mob: 'Local' },
       };
       const cur = map[syncStatus] || map.offline;
       if (deskDot) deskDot.className = `w-2 h-2 rounded-full ${cur.dot}`;
@@ -952,11 +945,9 @@
     function saveState() {
       try {
         localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(state));
-      } catch (e) {
-        // Ignore storage quota errors
-      }
+      } catch (e) {}
       if (isApplyingRemoteSnapshot) return;
-      if (!fbDb) {
+      if (!fbDb || !fbFirestoreFns || cloudSyncDisabledByRules) {
         syncStatus = 'offline';
         updateSyncIndicators();
         return;
@@ -967,8 +958,16 @@
       pendingCloudSaveTimer = setTimeout(async () => {
         try {
           const appId = getResolvedAppId();
-          const vaultRef = doc(fbDb, 'artifacts', appId, 'public', 'data', 'personal_hub_vaults', activeVaultId);
-          await setDoc(
+          const vaultRef = fbFirestoreFns.doc(
+            fbDb,
+            'artifacts',
+            appId,
+            'public',
+            'data',
+            'personal_hub_vaults',
+            activeVaultId
+          );
+          await fbFirestoreFns.setDoc(
             vaultRef,
             {
               payload: JSON.stringify(state),
@@ -981,7 +980,13 @@
           lastSyncedTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
           updateSyncIndicators();
         } catch (err) {
-          console.error('Cloud save error:', err);
+          if (err && (err.code === 'permission-denied' || String(err.message || '').includes('permissions'))) {
+            cloudSyncDisabledByRules = true;
+            if (fbFirestoreFns && fbDb && typeof fbFirestoreFns.terminate === 'function') {
+              fbFirestoreFns.terminate(fbDb).catch(() => {});
+            }
+            fbDb = null;
+          }
           syncStatus = 'offline';
           updateSyncIndicators();
         }
@@ -995,23 +1000,32 @@
         updateSyncIndicators();
         return;
       }
+      syncStatus = 'connecting';
+      updateSyncIndicators();
       try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
+        ]);
+        fbFirestoreFns = fsMod;
+
         const appName = 'quangnx_hub_cloud';
-        const existing = getApps().find((a) => a.name === appName);
-        if (existing) await deleteApp(existing);
-        const fbApp = initializeApp(cfg, appName);
-        fbAuth = getAuth(fbApp);
-        fbDb = getFirestore(fbApp);
+        const existing = appMod.getApps().find((a) => a.name === appName);
+        if (existing) await appMod.deleteApp(existing);
+        const fbApp = appMod.initializeApp(cfg, appName);
+        fbAuth = authMod.getAuth(fbApp);
+        fbDb = fsMod.getFirestore(fbApp);
 
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(fbAuth, __initial_auth_token);
+          await authMod.signInWithCustomToken(fbAuth, __initial_auth_token);
         } else {
-          await signInAnonymously(fbAuth);
+          await authMod.signInAnonymously(fbAuth);
         }
 
+        cloudSyncDisabledByRules = false;
         subscribeToVault(activeVaultId);
       } catch (err) {
-        console.warn('Firebase init fallback to local:', err);
         fbDb = null;
         syncStatus = 'offline';
         updateSyncIndicators();
@@ -1019,17 +1033,29 @@
     }
 
     function subscribeToVault(vaultId) {
-      if (!fbDb) return;
+      if (!fbDb || !fbFirestoreFns) return;
       if (fbUnsubscribe) {
         fbUnsubscribe();
         fbUnsubscribe = null;
       }
       activeVaultId = vaultId;
-      localStorage.setItem(VAULT_STORAGE_KEY, vaultId);
-      const appId = getResolvedAppId();
-      const vaultRef = doc(fbDb, 'artifacts', appId, 'public', 'data', 'personal_hub_vaults', vaultId);
+      cloudSyncDisabledByRules = false;
+      try {
+        localStorage.setItem(VAULT_STORAGE_KEY, vaultId);
+      } catch (e) {}
 
-      fbUnsubscribe = onSnapshot(
+      const appId = getResolvedAppId();
+      const vaultRef = fbFirestoreFns.doc(
+        fbDb,
+        'artifacts',
+        appId,
+        'public',
+        'data',
+        'personal_hub_vaults',
+        vaultId
+      );
+
+      fbUnsubscribe = fbFirestoreFns.onSnapshot(
         vaultRef,
         (snap) => {
           if (snap.exists() && snap.data()?.payload) {
@@ -1044,10 +1070,12 @@
                 activeTab: keepTab,
                 darkMode: keepDark,
               };
-              localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(state));
+              try {
+                localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(state));
+              } catch (e) {}
               renderApp();
             } catch (e) {
-              console.error('Failed to parse remote snapshot:', e);
+              // Ignore malformed snapshot
             } finally {
               isApplyingRemoteSnapshot = false;
             }
@@ -1060,7 +1088,13 @@
           updateSyncIndicators();
         },
         (error) => {
-          console.error('Snapshot listener error:', error);
+          if (error && (error.code === 'permission-denied' || String(error.message || '').includes('permissions'))) {
+            cloudSyncDisabledByRules = true;
+            if (fbFirestoreFns && fbDb && typeof fbFirestoreFns.terminate === 'function') {
+              fbFirestoreFns.terminate(fbDb).catch(() => {});
+            }
+            fbDb = null;
+          }
           syncStatus = 'offline';
           updateSyncIndicators();
         }
@@ -1139,7 +1173,9 @@
         showToast(`Đã kết nối kho "${val}"`, 'success');
       } else {
         activeVaultId = val;
-        localStorage.setItem(VAULT_STORAGE_KEY, val);
+        try {
+          localStorage.setItem(VAULT_STORAGE_KEY, val);
+        } catch (e) {}
         showToast('Đã lưu mã kho cục bộ', 'info');
       }
       closeModal();
@@ -2629,7 +2665,7 @@
 
       return `
         <div
-          ontouchstart="habitTouchStartX = event.changedTouches[0].screenX"
+          ontouchstart="window.habitTouchStartX = event.changedTouches[0].screenX"
           ontouchend="handleHabitSwipeEnd(event.changedTouches[0].screenX)"
           class="space-y-4 animate-fade-in"
         >
@@ -2768,7 +2804,7 @@
     }
 
     function handleHabitSwipeEnd(endX) {
-      const diff = endX - habitTouchStartX;
+      const diff = endX - (window.habitTouchStartX || 0);
       if (Math.abs(diff) > 65) {
         changeHabitWeek(diff < 0 ? 1 : -1);
       }
@@ -2996,7 +3032,6 @@
       showToast('Đã xóa thói quen', 'info');
     }
 
-    // Habit Summary Pop-up (Real Mon->Sun Calendar with Quick Click + Jan->Dec Yearly Bar Chart)
     let activeSummarySelectedScoreDate = null;
 
     function openHabitSummaryModal(habitId) {
@@ -3032,7 +3067,7 @@
           weekdayDoneCounts[wd]++;
           monthDoneCount++;
         }
-        monthScoreSum += val;
+        monthScoreSum = Math.round((monthScoreSum + val) * 100) / 100;
         cells.push({ day, dateStr, val, done, wd });
       }
 
@@ -3044,7 +3079,7 @@
           if (habit.type === 'yesno') {
             if (isHabitDoneOnDate(habit, ds)) sum += 1;
           } else {
-            sum += Number(habit.logs?.[ds] || 0);
+            sum = Math.round((sum + Number(habit.logs?.[ds] || 0)) * 100) / 100;
           }
         }
         return { name: mName, idx: mIdx, total: sum };
@@ -3750,6 +3785,7 @@
     }
 
     function commitInlineFinanceEdit(rowId, monthIdx, rawInput) {
+      if (!inlineEditingCell) return;
       const year = state.financeYear || new Date().getFullYear();
       setFinanceCellValue(rowId, year, monthIdx, rawInput);
       inlineEditingCell = null;
@@ -4021,7 +4057,6 @@
       renderApp();
     }
 
-    // Finance Charts Pop-up: 2 Donut/Pie Charts (Total Income & Total Outcome of Year)
     function buildDonutChartSVG(slices, totalVal, centerLabel) {
       const size = 176;
       const cx = size / 2;
@@ -4287,7 +4322,28 @@
       setTimeout(() => document.getElementById('wish-name')?.focus(), 40);
     }
 
-    function saveNewWishItem(e) {
+    function compressImageFile(file, maxWidth = 640, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(ev.target.result);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveNewWishItem(e) {
       e.preventDefault();
       const name = document.getElementById('wish-name')?.value.trim();
       const price = Number(document.getElementById('wish-price')?.value || 0);
@@ -4295,28 +4351,23 @@
       const note = document.getElementById('wish-note')?.value.trim() || '';
       const fileInput = document.getElementById('wish-image-file');
 
-      const finalizeAdd = (finalImg) => {
-        state.wishlist.unshift({
-          id: uid('wish'),
-          name,
-          price,
-          image: finalImg || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
-          note,
-          purchased: false,
-        });
-        saveState();
-        closeModal();
-        renderApp();
-        showToast('Đã thêm vào Wish-list', 'success');
-      };
-
+      let finalImg = imageUrl;
       if (fileInput && fileInput.files && fileInput.files[0]) {
-        const reader = new FileReader();
-        reader.onload = (ev) => finalizeAdd(ev.target.result);
-        reader.readAsDataURL(fileInput.files[0]);
-      } else {
-        finalizeAdd(imageUrl);
+        finalImg = await compressImageFile(fileInput.files[0], 640, 0.78);
       }
+
+      state.wishlist.unshift({
+        id: uid('wish'),
+        name,
+        price,
+        image: finalImg || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
+        note,
+        purchased: false,
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã thêm vào Wish-list', 'success');
     }
 
     function toggleWishPurchased(wishId) {
@@ -4465,92 +4516,8 @@
         const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
         const manifestEl = document.getElementById('pwa-manifest');
         if (manifestEl) manifestEl.href = URL.createObjectURL(manifestBlob);
-      } catch (e) {
-        // Ignore in sandboxed iframe environments
-      }
+      } catch (e) {}
     }
-
-    // Expose all handlers globally for inline HTML event attributes
-    Object.assign(window, {
-      switchTab,
-      toggleDarkMode,
-      openModal,
-      closeModal,
-      openCloudSyncModal,
-      applyVaultIdChange,
-      exportJsonBackup,
-      importJsonBackup,
-      openAddTaskModal,
-      toggleTaskComplete,
-      openEditTaskModal,
-      toggleTaskPriority,
-      deleteTask,
-      toggleShowCompletedTasks,
-      clearCompletedTasks,
-      saveNewTask,
-      saveEditedTask,
-      toggleTaskSubtasksExpand,
-      toggleSubtaskDone,
-      addModalDraftSubtask,
-      toggleModalDraftSubtask,
-      updateModalDraftSubtaskTitle,
-      removeModalDraftSubtask,
-      changeScheduleWeek,
-      toggleScheduleWorkdaysOnly,
-      toggleScheduleWorkOnly,
-      handleScheduleDragStart,
-      handleScheduleDragOver,
-      handleScheduleDragLeave,
-      handleScheduleItemDragOver,
-      handleScheduleItemDragLeave,
-      handleScheduleDropOnDay,
-      handleScheduleDropOnItem,
-      openQuickWorkLogModal,
-      saveQuickWorkLog,
-      openEditScheduleDateModal,
-      saveScheduleDateChange,
-      carryOverScheduleTasks,
-      openWeeklyReportModal,
-      changeHabitWeek,
-      handleHabitSwipeEnd,
-      toggleHabitYesNo,
-      openHabitScoreModal,
-      saveHabitScore,
-      openAddHabitModal,
-      saveNewHabit,
-      openEditHabitModal,
-      saveEditedHabit,
-      deleteHabit,
-      openHabitSummaryModal,
-      changeHabitSummaryMonth,
-      jumpHabitSummaryToMonth,
-      selectSummaryScoreDate,
-      applySummaryQuickScore,
-      changeFinanceYear,
-      toggleFinanceCompactMode,
-      toggleFinanceForceMatrixMobile,
-      toggleMobileFinanceMonth,
-      startInlineFinanceEdit,
-      cancelInlineFinanceEdit,
-      commitInlineFinanceEdit,
-      openSingleCellEditModal,
-      saveSingleCellModal,
-      openCellNoteModal,
-      openMonthlyBatchModal,
-      copyPreviousMonthToBatch,
-      saveMonthlyBatch,
-      openFinanceRowsConfigModal,
-      saveFinanceConfigLimit,
-      addNewFinanceRow,
-      deleteFinanceRow,
-      openFinanceChartsModal,
-      openAddWishModal,
-      saveNewWishItem,
-      toggleWishPurchased,
-      recordWishPurchaseToFinance,
-      deleteWishItem,
-      copyTextToClipboard,
-    });
 
     function bootApp() {
       loadCachedLocalState();
