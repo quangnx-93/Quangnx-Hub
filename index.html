@@ -94,6 +94,21 @@
     .schedule-drag-over-item {
       border-top: 2px solid #3b82f6 !important;
     }
+    @keyframes petFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    @keyframes petBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      35% { transform: translateY(-7px) scale(1.06); }
+      65% { transform: translateY(-2px) scale(0.98); }
+    }
+    .pet-anim-float {
+      animation: petFloat 2.8s ease-in-out infinite;
+    }
+    .pet-anim-bounce {
+      animation: petBounce 0.65s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen overflow-x-hidden transition-colors duration-200">
@@ -169,6 +184,9 @@
           </span>
         </button>
       </nav>
+
+      <!-- Focus Pet Interactive Companion Card -->
+      <div id="sidebar-focus-pet-slot" class="px-3.5 pb-3"></div>
 
       <!-- Sidebar Footer: Live Cloud Status & Backup Access -->
       <div class="p-4 border-t border-slate-100 dark:border-slate-800">
@@ -457,9 +475,45 @@
       });
     }
 
+    const GEMINI_KEY_STORAGE_KEY = 'quangnx_hub_gemini_api_key_v1';
+    const AI_TRANSLATION_CACHE_KEY = 'quangnx_hub_en_cache_v1';
+
+    function getStoredGeminiApiKey() {
+      try {
+        return (localStorage.getItem(GEMINI_KEY_STORAGE_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function parseReportGlossary(glossaryText) {
+      const pairs = [];
+      String(glossaryText || '')
+        .split('\n')
+        .forEach((line) => {
+          const idx = line.indexOf('=');
+          if (idx > 0) {
+            const vi = line.slice(0, idx).trim();
+            const en = line.slice(idx + 1).trim();
+            if (vi && en) pairs.push({ vi, en });
+          }
+        });
+      return pairs;
+    }
+
+    function applyGlossaryFallback(text) {
+      let out = text;
+      const pairs = parseReportGlossary(state.reportGlossary);
+      pairs.forEach(({ vi, en }) => {
+        const escaped = vi.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out.replace(new RegExp(escaped, 'gi'), en);
+      });
+      return out;
+    }
+
     function translateWorkTaskToEn(viText) {
       if (!viText) return '';
-      let text = viText.trim();
+      let text = applyGlossaryFallback(viText.trim());
 
       const exactPhrases = [
         [/chốt số liệu thu chi cuối tháng trong finance/i, 'Finalize month-end income and expense figures in Finance'],
@@ -502,6 +556,7 @@
         [/^báo cáo\b/i, 'Report on'],
         [/^gửi\b/i, 'Send'],
         [/^trao đổi\b/i, 'Discuss'],
+        [/^họp với\b/i, 'Meeting with'],
         [/^họp\b/i, 'Meeting on'],
         [/^lên kế hoạch\b/i, 'Plan'],
         [/^chuẩn bị\b/i, 'Prepare'],
@@ -512,6 +567,7 @@
         [/^hỗ trợ\b/i, 'Support'],
         [/^nghiên cứu\b/i, 'Research'],
         [/^phân tích\b/i, 'Analyze'],
+        [/\bvề\b/gi, 'regarding'],
         [/\bbáo cáo tuần\b/gi, 'weekly report'],
         [/\bbáo cáo tháng\b/gi, 'monthly report'],
         [/\bkế hoạch\b/gi, 'plan'],
@@ -537,6 +593,131 @@
       return out.charAt(0).toUpperCase() + out.slice(1);
     }
 
+    function getAiTranslationCache() {
+      try {
+        return JSON.parse(localStorage.getItem(AI_TRANSLATION_CACHE_KEY) || '{}') || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function setAiTranslationCache(cacheObj) {
+      try {
+        localStorage.setItem(AI_TRANSLATION_CACHE_KEY, JSON.stringify(cacheObj));
+      } catch (e) {}
+    }
+
+    async function fetchGeminiWithBackoff(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          return res.json();
+        }
+        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        const errBody = await res.text().catch(() => '');
+        const err = new Error(`HTTP ${res.status}: ${errBody}`);
+        err.status = res.status;
+        throw err;
+      }
+    }
+
+    async function translateTasksBatchWithGemini(uniqueTitles, forceRefresh = false) {
+      const resultMap = {};
+      if (!Array.isArray(uniqueTitles) || uniqueTitles.length === 0) {
+        return { map: resultMap, source: 'empty' };
+      }
+
+      const glossaryStr = (state.reportGlossary || '').trim();
+      const cache = getAiTranslationCache();
+      const uncached = [];
+
+      uniqueTitles.forEach((title) => {
+        const cacheKey = `${glossaryStr}::${title}`;
+        if (!forceRefresh && cache[cacheKey]) {
+          resultMap[title] = cache[cacheKey];
+        } else {
+          uncached.push(title);
+        }
+      });
+
+      if (uncached.length === 0) {
+        return { map: resultMap, source: 'gemini' };
+      }
+
+      const apiKey = getStoredGeminiApiKey();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const systemPrompt = [
+        'You are a professional Vietnamese-to-English translator for weekly corporate and sports/football management work reports.',
+        'Translate each Vietnamese task item into concise, natural, professional English.',
+        'Keep proper Vietnamese person names intact (e.g., Trần Cao Cường, Nguyễn Đức Nhật).',
+        glossaryStr
+          ? `Strictly apply this domain glossary/abbreviations mapping:\n${glossaryStr}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const itemsPayload = uncached.map((vi, idx) => ({ idx, vi }));
+      const payload = {
+        contents: [
+          {
+            parts: [
+              {
+                text: `Translate these completed work report items from Vietnamese to natural English:\n${JSON.stringify(itemsPayload)}`,
+              },
+            ],
+          },
+        ],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                idx: { type: 'INTEGER' },
+                en: { type: 'STRING' },
+              },
+              required: ['idx', 'en'],
+            },
+          },
+        },
+      };
+
+      const data = await fetchGeminiWithBackoff(apiUrl, payload, 2);
+      const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJson) {
+        throw new Error('Empty response from Gemini');
+      }
+      const parsed = JSON.parse(rawJson);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((entry) => {
+          const orig = uncached[entry.idx];
+          if (orig && entry.en) {
+            const cleanEn = String(entry.en).trim();
+            resultMap[orig] = cleanEn;
+            cache[`${glossaryStr}::${orig}`] = cleanEn;
+          }
+        });
+        setAiTranslationCache(cache);
+      }
+
+      return { map: resultMap, source: 'gemini' };
+    }
+
     // =========================================================================
     // 2. STATE MANAGEMENT, CLOUD FIRESTORE SYNC & DEMO SEED DATA
     // =========================================================================
@@ -558,6 +739,15 @@
       return {
         activeTab: 'overview',
         darkMode: false,
+        pet: {
+          name: 'Bông',
+          skin: 'fox',
+          xp: 120,
+          prestige: 0,
+          lastExcitedAt: 0,
+          lastActionText: 'Sẵn sàng đồng hành!',
+          awardedWeeklyBonuses: {},
+        },
         tasks: [
           {
             id: 't1',
@@ -652,6 +842,7 @@
         scheduleWeekOffset: 0,
         scheduleWorkdaysOnly: true,
         scheduleWorkOnly: true,
+        reportGlossary: 'GĐKT = Technical Director\nHạng Nhì = Second Division\nVideo cá nhân = Individual video',
         habits: [
           {
             id: 'h1',
@@ -886,6 +1077,16 @@
       }
       if (!Array.isArray(merged.wishlist)) {
         merged.wishlist = base.wishlist;
+      }
+      if (typeof merged.reportGlossary !== 'string') {
+        merged.reportGlossary = base.reportGlossary;
+      }
+      merged.pet = {
+        ...base.pet,
+        ...(merged.pet && typeof merged.pet === 'object' ? merged.pet : {}),
+      };
+      if (!merged.pet.awardedWeeklyBonuses || typeof merged.pet.awardedWeeklyBonuses !== 'object') {
+        merged.pet.awardedWeeklyBonuses = {};
       }
       return merged;
     }
@@ -1355,6 +1556,8 @@
       const badgeHabits = document.getElementById('badge-habits');
       if (badgeHabits) badgeHabits.textContent = `${habitsDoneToday}/${habitsTotal}`;
 
+      renderSidebarFocusPet();
+
       const currentTab = state.activeTab === 'wishlist' ? 'finance' : state.activeTab;
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         const isActive = btn.dataset.tab === currentTab;
@@ -1438,6 +1641,9 @@
                 </div>
               </div>
             </div>
+
+            <!-- Compact Focus Pet Companion Strip (Visible on Mobile & Overview) -->
+            ${renderOverviewFocusPetStrip()}
           </div>
 
           <!-- Lower Half: Equal-Height Action Columns for Tasks & Habits -->
@@ -1818,6 +2024,12 @@
       if (!task) return;
       task.completed = !task.completed;
       task.completedDate = task.completed ? getTodayStr() : null;
+      if (task.completed && !task.xpAwarded) {
+        task.xpAwarded = true;
+        const pts = task.priority ? 25 : 15;
+        awardPetXP(pts, task.priority ? 'Hoàn thành việc ưu tiên ★' : 'Hoàn thành công việc');
+      }
+      checkAndAwardWeeklyPetBonus();
       saveState();
       renderApp();
       showToast(task.completed ? 'Đã hoàn thành công việc ✓' : 'Đã khôi phục công việc', 'success');
@@ -2153,6 +2365,10 @@
       const sub = task.subtasks.find((s) => s.id === subtaskId);
       if (!sub) return;
       sub.done = !sub.done;
+      if (sub.done && !sub.xpAwarded) {
+        sub.xpAwarded = true;
+        awardPetXP(5, 'Xong 1 đầu việc nhỏ');
+      }
       saveState();
       renderApp();
     }
@@ -2384,6 +2600,32 @@
       e.currentTarget?.classList.remove('schedule-drag-over-col');
     }
 
+    function handleScheduleDropOnDay(e, targetDateStr) {
+      e.preventDefault();
+      e.currentTarget?.classList.remove('schedule-drag-over-col');
+      const taskId = draggedScheduleTaskId || e.dataTransfer?.getData('text/plain');
+      draggedScheduleTaskId = null;
+      if (!taskId) return;
+
+      const idx = state.tasks.findIndex((t) => t.id === taskId);
+      if (idx === -1) return;
+      const task = state.tasks[idx];
+
+      if (task.completed) {
+        task.completedDate = targetDateStr;
+      } else {
+        task.deadline = targetDateStr;
+      }
+
+      // Move dropped task to the end of the array so it sits cleanly at the bottom of the target day
+      state.tasks.splice(idx, 1);
+      state.tasks.push(task);
+
+      saveState();
+      renderApp();
+      showToast(`Đã chuyển sang ${formatShortDate(targetDateStr)}`, 'success');
+    }
+
     function handleScheduleItemDragOver(e) {
       e.preventDefault();
       e.stopPropagation();
@@ -2394,66 +2636,150 @@
       e.currentTarget?.classList.remove('schedule-drag-over-item');
     }
 
-    function moveScheduleTaskToDate(taskId, targetDateStr, beforeTaskId = null) {
-      const idx = state.tasks.findIndex((t) => t.id === taskId);
-      if (idx === -1) return;
-      const [task] = state.tasks.splice(idx, 1);
-      if (task.completed) {
-        task.completedDate = targetDateStr;
-      } else {
-        task.deadline = targetDateStr;
-      }
-      if (beforeTaskId && beforeTaskId !== taskId) {
-        const targetIdx = state.tasks.findIndex((t) => t.id === beforeTaskId);
-        if (targetIdx !== -1) {
-          state.tasks.splice(targetIdx, 0, task);
-        } else {
-          state.tasks.push(task);
-        }
-      } else {
-        state.tasks.push(task);
-      }
-      saveState();
-      renderApp();
-    }
-
-    function handleScheduleDropOnDay(e, targetDateStr) {
-      e.preventDefault();
-      e.currentTarget?.classList.remove('schedule-drag-over-col');
-      const id = draggedScheduleTaskId || e.dataTransfer?.getData('text/plain');
-      draggedScheduleTaskId = null;
-      if (id) moveScheduleTaskToDate(id, targetDateStr, null);
-    }
-
     function handleScheduleDropOnItem(e, targetTaskId, targetDateStr) {
       e.preventDefault();
       e.stopPropagation();
       e.currentTarget?.classList.remove('schedule-drag-over-item');
-      const id = draggedScheduleTaskId || e.dataTransfer?.getData('text/plain');
+      document.querySelectorAll('.schedule-drag-over-col').forEach((el) => {
+        el.classList.remove('schedule-drag-over-col');
+      });
+
+      const sourceTaskId = draggedScheduleTaskId || e.dataTransfer?.getData('text/plain');
       draggedScheduleTaskId = null;
-      if (id) moveScheduleTaskToDate(id, targetDateStr, targetTaskId);
+      if (!sourceTaskId || sourceTaskId === targetTaskId) return;
+
+      const sourceIdx = state.tasks.findIndex((t) => t.id === sourceTaskId);
+      if (sourceIdx === -1) return;
+
+      const [sourceTask] = state.tasks.splice(sourceIdx, 1);
+      if (sourceTask.completed) {
+        sourceTask.completedDate = targetDateStr;
+      } else {
+        sourceTask.deadline = targetDateStr;
+      }
+
+      const targetIdx = state.tasks.findIndex((t) => t.id === targetTaskId);
+      if (targetIdx === -1) {
+        state.tasks.push(sourceTask);
+      } else {
+        state.tasks.splice(targetIdx, 0, sourceTask);
+      }
+
+      saveState();
+      renderApp();
+    }
+
+    function carryOverScheduleTasks() {
+      const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
+      const visibleDates = state.scheduleWorkdaysOnly ? allWeekDates.slice(0, 5) : allWeekDates;
+      const weekDateSet = new Set(visibleDates.map((d) => d.dateStr));
+      const nextMondayStr = toLocalDateStr(getMondayOfWeek((state.scheduleWeekOffset || 0) + 1));
+
+      let movedCount = 0;
+      state.tasks.forEach((t) => {
+        if (state.scheduleWorkOnly && t.category === 'personal') return;
+        if (!t.completed && t.deadline && weekDateSet.has(t.deadline)) {
+          t.deadline = nextMondayStr;
+          movedCount++;
+        }
+      });
+
+      if (movedCount > 0) {
+        saveState();
+        renderApp();
+        showToast(`Đã dời ${movedCount} việc sang tuần tới (${formatShortDate(nextMondayStr)})`, 'success');
+      }
+    }
+
+    function openEditScheduleDateModal(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const currentDate = task.completed
+        ? task.completedDate || task.deadline || getTodayStr()
+        : task.deadline || getTodayStr();
+
+      openModal(`
+        <form onsubmit="saveScheduleDateChange(event, '${task.id}')" class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <h3 class="font-bold text-base">Điều chỉnh lịch & công việc</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Nội dung công việc *</label>
+            <input id="edit-sched-title" type="text" required value="${escapeHTML(task.title)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">${task.completed ? 'Ngày hoàn thành' : 'Ngày thực hiện'}</label>
+              <input id="edit-sched-date" type="date" required value="${escapeHTML(currentDate)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">#Dự án / Tag</label>
+              <input id="edit-sched-project" type="text" value="${escapeHTML(task.project || '')}" placeholder="VD: Dự án A" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button type="button" onclick="deleteTask('${task.id}')" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Xóa task</span>
+            </button>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Lưu</button>
+            </div>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveScheduleDateChange(e, taskId) {
+      e.preventDefault();
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const title = document.getElementById('edit-sched-title')?.value.trim();
+      const dateVal = document.getElementById('edit-sched-date')?.value || getTodayStr();
+      const project = document.getElementById('edit-sched-project')?.value.trim().replace(/^#/, '') || '';
+
+      if (!title) return;
+      task.title = title;
+      task.project = project;
+      if (task.completed) {
+        task.completedDate = dateVal;
+      } else {
+        task.deadline = dateVal;
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Đã cập nhật lịch công việc', 'success');
     }
 
     function openQuickWorkLogModal(dateStr) {
       openModal(`
         <form onsubmit="saveQuickWorkLog(event, '${dateStr}')" class="p-5 sm:p-6 space-y-4">
           <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-            <h3 class="font-bold text-base">Log việc đã xong (${formatShortDate(dateStr)})</h3>
+            <div>
+              <h3 class="font-bold text-base">Ghi nhanh việc đã xong</h3>
+              <p class="text-[11px] text-slate-400">Ngày ghi nhận: <strong>${formatDisplayDate(dateStr)}</strong></p>
+            </div>
             <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">Nội dung công việc đã hoàn thành *</label>
-            <input id="quick-log-title" type="text" required placeholder="VD: Họp trao đổi tiến độ với team..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium" />
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tên công việc đã hoàn thành *</label>
+            <input id="quick-log-title" type="text" required placeholder="VD: Họp chốt phương án, Xử lý yêu cầu..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-blue-500" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">Tag Dự án (tùy chọn)</label>
-            <input id="quick-log-project" type="text" placeholder="VD: Dự án A" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+            <label class="block text-xs font-bold text-slate-500 mb-1">#Dự án / Nhóm việc (tùy chọn)</label>
+            <input id="quick-log-project" type="text" placeholder="VD: Dự án A, Vận hành..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
-            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Ghi nhận</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Lưu việc đã xong</button>
           </div>
         </form>
       `);
@@ -2465,8 +2791,9 @@
       const title = document.getElementById('quick-log-title')?.value.trim();
       if (!title) return;
       const project = document.getElementById('quick-log-project')?.value.trim().replace(/^#/, '') || '';
+
       state.tasks.unshift({
-        id: uid('log'),
+        id: uid('task'),
         title,
         note: '',
         deadline: dateStr,
@@ -2476,80 +2803,33 @@
         completed: true,
         completedDate: dateStr,
         subtasks: [],
+        xpAwarded: true,
       });
+
+      awardPetXP(15, 'Log việc đã hoàn thành');
+      checkAndAwardWeeklyPetBonus();
       saveState();
       closeModal();
       renderApp();
-      showToast('Đã ghi nhận việc hoàn thành', 'success');
+      showToast('Đã ghi nhận việc hoàn thành ✓', 'success');
     }
 
-    function openEditScheduleDateModal(taskId) {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
-      const currentVal = task.completed ? task.completedDate || task.deadline || getTodayStr() : task.deadline || getTodayStr();
-      openModal(`
-        <form onsubmit="saveScheduleDateChange(event, '${task.id}')" class="p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-            <h3 class="font-bold text-base">Điều chỉnh lịch công việc</h3>
-            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-          </div>
-          <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">${escapeHTML(task.title)}</p>
-          <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">${task.completed ? 'Ngày hoàn thành thực tế' : 'Ngày dự kiến (Deadline)'}</label>
-            <input id="sched-new-date" type="date" required value="${currentVal}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold" />
-          </div>
-          <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button type="button" onclick="deleteTask('${task.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 transition">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Xóa task</span>
-            </button>
-            <div class="flex gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Hủy</button>
-              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Lưu ngày</button>
-            </div>
-          </div>
-        </form>
-      `);
-    }
+    let reportModalGroupByProject = false;
+    let reportAiSettingsOpen = false;
+    let latestAiTranslationMap = {};
 
-    function saveScheduleDateChange(e, taskId) {
-      e.preventDefault();
-      const task = state.tasks.find((t) => t.id === taskId);
-      const newDate = document.getElementById('sched-new-date')?.value;
-      if (!task || !newDate) return;
-      if (task.completed) {
-        task.completedDate = newDate;
-      } else {
-        task.deadline = newDate;
-      }
-      saveState();
-      closeModal();
-      renderApp();
-      showToast('Đã cập nhật ngày', 'success');
-    }
-
-    function carryOverScheduleTasks() {
+    function getWeeklyReportCompletedTitles() {
       const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
       const visibleDates = state.scheduleWorkdaysOnly ? allWeekDates.slice(0, 5) : allWeekDates;
       const weekSet = new Set(visibleDates.map((d) => d.dateStr));
-      const nextMon = toLocalDateStr(getMondayOfWeek((state.scheduleWeekOffset || 0) + 1));
-
-      let count = 0;
-      state.tasks.forEach((t) => {
-        if (state.scheduleWorkOnly && t.category === 'personal') return;
-        if (!t.completed && t.deadline && weekSet.has(t.deadline)) {
-          t.deadline = nextMon;
-          count++;
-        }
-      });
-      saveState();
-      renderApp();
-      showToast(`Đã dời ${count} việc sang Thứ 2 tuần tới`, 'success');
+      const workTasks = state.tasks.filter((t) => t.category !== 'personal');
+      const completedInWeek = workTasks.filter(
+        (t) => t.completed && weekSet.has(t.completedDate || t.deadline)
+      );
+      return Array.from(new Set(completedInWeek.map((t) => t.title)));
     }
 
-    function generateWeeklyReportText(groupByProject = false) {
+    function generateWeeklyReportText(groupByProject = false, aiMap = null) {
       const allWeekDates = getWeekDates(state.scheduleWeekOffset || 0);
       const visibleDates = state.scheduleWorkdaysOnly ? allWeekDates.slice(0, 5) : allWeekDates;
       const nextWeekDates = getWeekDates((state.scheduleWeekOffset || 0) + 1);
@@ -2566,6 +2846,11 @@
       const nextWeekTasks = workTasks.filter(
         (t) => !t.completed && t.deadline && nextWeekSet.has(t.deadline)
       );
+
+      const resolveEn = (title) => {
+        if (aiMap && aiMap[title]) return aiMap[title];
+        return translateWorkTaskToEn(title);
+      };
 
       const headerRange = `${visibleDates[0].shortDate} - ${visibleDates[visibleDates.length - 1].shortDate}/${new Date().getFullYear()}`;
       const lines = [];
@@ -2586,7 +2871,7 @@
           lines.push(`• [${proj}]:`);
           items.forEach((item) => {
             lines.push(`  - ${item.title}`);
-            lines.push(`    → EN: ${translateWorkTaskToEn(item.title)}`);
+            lines.push(`    → EN: ${resolveEn(item.title)}`);
           });
         });
       } else {
@@ -2599,7 +2884,7 @@
             dayItems.forEach((item) => {
               const prefix = item.project ? `[${item.project}] ` : '';
               lines.push(`  - ${prefix}${item.title}`);
-              lines.push(`    → EN: ${prefix}${translateWorkTaskToEn(item.title)}`);
+              lines.push(`    → EN: ${prefix}${resolveEn(item.title)}`);
             });
           }
         });
@@ -2630,41 +2915,185 @@
       return lines.join('\n');
     }
 
-    function openWeeklyReportModal(groupByProject = false) {
-      const reportText = generateWeeklyReportText(groupByProject);
+    function toggleReportAiSettingsPanel() {
+      reportAiSettingsOpen = !reportAiSettingsOpen;
+      const panel = document.getElementById('report-ai-settings-panel');
+      if (panel) {
+        panel.classList.toggle('hidden', !reportAiSettingsOpen);
+      }
+    }
+
+    function saveReportAiAndGlossarySettings() {
+      const keyInput = document.getElementById('report-gemini-key-input');
+      const glossaryInput = document.getElementById('report-glossary-input');
+      if (keyInput) {
+        const val = keyInput.value.trim();
+        try {
+          if (val) {
+            localStorage.setItem(GEMINI_KEY_STORAGE_KEY, val);
+          } else {
+            localStorage.removeItem(GEMINI_KEY_STORAGE_KEY);
+          }
+        } catch (e) {}
+      }
+      if (glossaryInput) {
+        state.reportGlossary = glossaryInput.value;
+        saveState();
+      }
+      reportAiSettingsOpen = false;
+      showToast('Đã lưu cài đặt Gemini AI & Từ điển', 'success');
+      openWeeklyReportModal(reportModalGroupByProject, true);
+    }
+
+    async function runWeeklyReportAiTranslation(forceRefresh = false) {
+      const statusBadge = document.getElementById('report-ai-status-badge');
+      const hintBanner = document.getElementById('report-ai-missing-key-banner');
+      const textarea = document.getElementById('weekly-report-textarea');
+      const titles = getWeeklyReportCompletedTitles();
+
+      if (titles.length === 0) {
+        if (statusBadge) {
+          statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800';
+          statusBadge.textContent = 'Không có việc cần dịch';
+        }
+        return;
+      }
+
+      if (statusBadge) {
+        statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300 animate-pulse';
+        statusBadge.textContent = 'Gemini AI đang dịch...';
+      }
+
+      try {
+        const { map } = await translateTasksBatchWithGemini(titles, forceRefresh);
+        latestAiTranslationMap = { ...latestAiTranslationMap, ...map };
+        if (textarea) {
+          textarea.value = generateWeeklyReportText(reportModalGroupByProject, latestAiTranslationMap);
+        }
+        if (statusBadge) {
+          statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300';
+          statusBadge.textContent = 'Gemini AI ✓';
+        }
+        if (hintBanner) hintBanner.classList.add('hidden');
+      } catch (err) {
+        if (statusBadge) {
+          statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300';
+          statusBadge.textContent = 'Bản dịch từ điển';
+        }
+        if (hintBanner && !getStoredGeminiApiKey()) {
+          hintBanner.classList.remove('hidden');
+        }
+      }
+    }
+
+    function openWeeklyReportModal(groupByProject = false, forceRefresh = false) {
+      reportModalGroupByProject = groupByProject;
+      const savedKey = getStoredGeminiApiKey();
+      const initialReportText = generateWeeklyReportText(groupByProject, latestAiTranslationMap);
+
       openModal(
         `
-        <div class="p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div class="p-5 sm:p-6 max-h-[92vh] overflow-y-auto space-y-3.5">
+          <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div>
-              <h3 class="font-bold text-base">Báo cáo công việc tuần (Việt – Anh)</h3>
-              <p class="text-[11px] text-slate-400">Tự động tổng hợp & dịch song ngữ mục đã hoàn thành</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-bold text-base">Báo cáo công việc tuần (Việt – Anh)</h3>
+                <span id="report-ai-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
+                  Gemini AI...
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Tự động dịch chuyên ngành bằng Gemini AI & Từ điển viết tắt</p>
             </div>
             <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
-            <button
-              onclick="openWeeklyReportModal(false)"
-              class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                !groupByProject ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              }"
-            >
-              Gom theo Ngày (T2 → T6)
-            </button>
-            <button
-              onclick="openWeeklyReportModal(true)"
-              class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                groupByProject ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              }"
-            >
-              Gom theo #Dự án
-            </button>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button
+                onclick="openWeeklyReportModal(false, false)"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  !groupByProject ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }"
+              >
+                Gom theo Ngày (T2 → T6)
+              </button>
+              <button
+                onclick="openWeeklyReportModal(true, false)"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  groupByProject ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }"
+              >
+                Gom theo #Dự án
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                onclick="runWeeklyReportAiTranslation(true)"
+                title="Dịch lại toàn bộ bằng Gemini AI"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition"
+              >
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Dịch lại AI</span>
+              </button>
+              <button
+                type="button"
+                onclick="toggleReportAiSettingsPanel()"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold hover:bg-slate-50 transition"
+              >
+                <i data-lucide="settings-2" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span>Cài đặt AI & Từ điển</span>
+              </button>
+            </div>
           </div>
 
-          <textarea id="weekly-report-textarea" rows="13" class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed focus:outline-none">${escapeHTML(reportText)}</textarea>
+          <!-- Missing API Key Notice (Shown on GitHub Pages if no key entered yet) -->
+          <div id="report-ai-missing-key-banner" class="hidden p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+            <span>Chưa nhập <strong>Gemini API Key</strong> trên trình duyệt này. Bấm <strong>Cài đặt AI & Từ điển</strong> để dán key miễn phí và dịch chuẩn ngữ cảnh 100%.</span>
+            <button type="button" onclick="reportAiSettingsOpen=true; document.getElementById('report-ai-settings-panel')?.classList.remove('hidden');" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold shrink-0">Nhập Key</button>
+          </div>
+
+          <!-- Collapsible Gemini API Key & Domain Glossary Panel -->
+          <div id="report-ai-settings-panel" class="${reportAiSettingsOpen ? '' : 'hidden'} p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-700 dark:text-slate-200">Gemini API Key (Lưu riêng trên trình duyệt, không lộ lên GitHub)</label>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Lấy key miễn phí →</a>
+              </div>
+              <input
+                id="report-gemini-key-input"
+                type="password"
+                value="${escapeHTML(savedKey)}"
+                placeholder="Dán mã AIzaSy... từ Google AI Studio"
+                class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Từ điển viết tắt & thuật ngữ chuyên ngành (Mỗi dòng 1 cặp: Việt = Anh)</label>
+              <textarea
+                id="report-glossary-input"
+                rows="3"
+                placeholder="GĐKT = Technical Director&#10;Hạng Nhì = Second Division"
+                class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+              >${escapeHTML(state.reportGlossary || '')}</textarea>
+            </div>
+
+            <div class="flex justify-end">
+              <button
+                type="button"
+                onclick="saveReportAiAndGlossarySettings()"
+                class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition"
+              >
+                Lưu & Dịch ngay
+              </button>
+            </div>
+          </div>
+
+          <textarea id="weekly-report-textarea" rows="13" class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono leading-relaxed focus:outline-none">${escapeHTML(initialReportText)}</textarea>
 
           <div class="flex justify-end gap-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Đóng</button>
@@ -2677,6 +3106,8 @@
       `,
         'max-w-xl'
       );
+
+      runWeeklyReportAiTranslation(forceRefresh);
     }
 
     // =========================================================================
@@ -2843,8 +3274,13 @@
     function toggleHabitYesNo(habitId, dateStr, refreshSummary = false) {
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit) return;
+      const wasDone = isHabitDoneOnDate(habit, dateStr);
       if (!habit.logs) habit.logs = {};
       habit.logs[dateStr] = Number(habit.logs[dateStr] || 0) >= 1 ? 0 : 1;
+      const isNowDone = isHabitDoneOnDate(habit, dateStr);
+      if (!wasDone && isNowDone) {
+        handleHabitCompletionPetXP(habit, dateStr);
+      }
       saveState();
       renderApp();
       if (refreshSummary) {
@@ -2888,9 +3324,14 @@
       e.preventDefault();
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit) return;
+      const wasDone = isHabitDoneOnDate(habit, dateStr);
       const val = Number(document.getElementById('habit-score-input')?.value || 0);
       if (!habit.logs) habit.logs = {};
       habit.logs[dateStr] = Math.max(0, val);
+      const isNowDone = isHabitDoneOnDate(habit, dateStr);
+      if (!wasDone && isNowDone) {
+        handleHabitCompletionPetXP(habit, dateStr);
+      }
       saveState();
       closeModal();
       renderApp();
@@ -3309,16 +3750,685 @@
     function applySummaryQuickScore(habitId) {
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit || !activeSummarySelectedScoreDate) return;
+      const wasDone = isHabitDoneOnDate(habit, activeSummarySelectedScoreDate);
       const val = Number(document.getElementById('summary-quick-score-input')?.value || 0);
       if (!habit.logs) habit.logs = {};
       habit.logs[activeSummarySelectedScoreDate] = Math.max(0, val);
+      const isNowDone = isHabitDoneOnDate(habit, activeSummarySelectedScoreDate);
+      if (!wasDone && isNowDone) {
+        handleHabitCompletionPetXP(habit, activeSummarySelectedScoreDate);
+      }
       saveState();
       renderApp();
       openHabitSummaryModal(habitId);
     }
 
     // =========================================================================
-    // 8. TAB 5: FINANCE (12-MONTH MATRIX + MOBILE VERTICAL TABLE + PIE CHARTS + WISH-LIST)
+    // 10. FOCUS PET SYSTEM (100 LEVELS, 7 STAGES, 3 SKINS, WEEKEND CHILL)
+    // =========================================================================
+    const PET_SKINS_META = {
+      fox: { label: 'Cáo Công Nghệ', en: 'Cyber Fox', icon: '🦊' },
+      bonsai: { label: 'Cây Bonsai', en: 'Focus Bonsai', icon: '🪴' },
+      striker: { label: 'Cầu thủ Nhí', en: 'Mini Striker', icon: '⚽' },
+    };
+
+    const PET_EVOLUTION_STAGES = [
+      {
+        minLv: 1,
+        maxLv: 4,
+        title: 'Khởi Nguyên',
+        badgeCls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+        frameCls: 'border-slate-200/90 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/50',
+        desc: {
+          fox: 'Trứng công nghệ phát sáng nhịp thở',
+          bonsai: 'Hạt giống nằm trong chậu gốm nhỏ',
+          striker: 'Quả bóng tập luyện nằm trên cỏ xanh',
+        },
+      },
+      {
+        minLv: 5,
+        maxLv: 9,
+        title: 'Sơ Sinh',
+        badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+        frameCls: 'border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20',
+        desc: {
+          fox: 'Cáo con mới nở, đôi tai vẫy nhẹ',
+          bonsai: 'Nảy mầm 2 lá non xanh mướt',
+          striker: 'Cầu thủ nhí đội mũ tập luyện',
+        },
+      },
+      {
+        minLv: 10,
+        maxLv: 24,
+        title: 'Tập Sự',
+        badgeCls: 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
+        frameCls: 'border-sky-200/80 dark:border-sky-900/60 bg-sky-50/40 dark:bg-sky-950/20',
+        desc: {
+          fox: 'Cáo thiếu niên đeo kính AR xanh',
+          bonsai: 'Thân cây uốn dáng, tán lá xum xuê',
+          striker: 'Trang phục thi đấu chính thức, tâng bóng',
+        },
+      },
+      {
+        minLv: 25,
+        maxLv: 49,
+        title: 'Chiến Binh',
+        badgeCls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300',
+        frameCls: 'border-indigo-300/80 dark:border-indigo-800/70 bg-indigo-50/50 dark:bg-indigo-950/25',
+        desc: {
+          fox: 'Khoác áo choàng năng lượng & tai nghe Neon',
+          bonsai: 'Nở hoa anh đào hồng & hoa vàng rực rỡ',
+          striker: 'Đeo băng đội trưởng & giày vàng rực sáng',
+        },
+      },
+      {
+        minLv: 50,
+        maxLv: 74,
+        title: 'Bậc Thầy',
+        badgeCls: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+        frameCls: 'border-violet-300/80 dark:border-violet-800/70 bg-violet-50/50 dark:bg-violet-950/25',
+        desc: {
+          fox: 'Cáo 3 đuôi ánh sáng, lơ lửng viên ngọc XP',
+          bonsai: 'Cây cổ thụ rễ nổi, treo đèn lồng phát sáng',
+          striker: 'Nâng Cúp Vô Địch & hiệu ứng lửa dưới bóng',
+        },
+      },
+      {
+        minLv: 75,
+        maxLv: 99,
+        title: 'Huyền Thoại',
+        badgeCls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+        frameCls: 'border-amber-300/90 dark:border-amber-700/70 bg-amber-50/50 dark:bg-amber-950/25',
+        desc: {
+          fox: 'Giáp hoàng kim + vòng hào quang xoay sau lưng',
+          bonsai: 'Bonsai linh mộc phát hạt sáng bay lơ lửng',
+          striker: 'Áo số 10 huyền thoại + pháo hoa ăn mừng',
+        },
+      },
+      {
+        minLv: 100,
+        maxLv: 9999,
+        title: 'Thần Thoại',
+        badgeCls: 'bg-gradient-to-r from-amber-500 to-rose-500 text-white',
+        frameCls: 'border-amber-400 dark:border-amber-500 bg-gradient-to-br from-amber-50/80 via-indigo-50/50 to-emerald-50/60 dark:from-amber-950/30 dark:via-indigo-950/30 dark:to-emerald-950/25',
+        desc: {
+          fox: 'Cáo Cửu Vĩ Hoàng Kim & Vương miện Vũ trụ',
+          bonsai: 'Cây Thế Giới (World Tree) tỏa hào quang 7 sắc',
+          striker: 'Quả Bóng Vàng & Khán đài Vinh quang',
+        },
+      },
+    ];
+
+    function getPetXpStepForLevel(lv) {
+      if (lv <= 10) return 100;
+      if (lv <= 25) return 200;
+      if (lv <= 50) return 350;
+      return 500;
+    }
+
+    function computePetLevelInfo(totalXp) {
+      let xpLeft = Math.max(0, Math.floor(Number(totalXp) || 0));
+      let level = 1;
+      while (true) {
+        const req = getPetXpStepForLevel(level);
+        if (xpLeft >= req) {
+          xpLeft -= req;
+          level++;
+        } else {
+          break;
+        }
+      }
+      const nextStepXp = getPetXpStepForLevel(level);
+      const progressPct = Math.min(100, Math.round((xpLeft / nextStepXp) * 100));
+      const stage =
+        PET_EVOLUTION_STAGES.find((s) => level >= s.minLv && level <= s.maxLv) ||
+        PET_EVOLUTION_STAGES[PET_EVOLUTION_STAGES.length - 1];
+
+      const milestones = [5, 10, 25, 50, 75, 100];
+      const nextMilestone = milestones.find((m) => m > level) || null;
+
+      return {
+        level,
+        currentLevelXp: xpLeft,
+        nextLevelXp: nextStepXp,
+        progressPct,
+        stage,
+        nextMilestone,
+      };
+    }
+
+    function getPetMoodState() {
+      const pet = state.pet || {};
+      const now = Date.now();
+      const isExcited = now - (pet.lastExcitedAt || 0) < 12000;
+      const dt = new Date();
+      const dow = dt.getDay();
+      const isWeekend = dow === 0 || dow === 6;
+      const today = getTodayStr();
+
+      const hasDoneTaskToday = state.tasks.some((t) => t.completed && t.completedDate === today);
+      const hasDoneHabitToday = state.habits.some((h) => isHabitDoneOnDate(h, today));
+      const hasActivityToday = hasDoneTaskToday || hasDoneHabitToday;
+
+      if (isExcited) {
+        return {
+          code: 'excited',
+          label: 'Hào hứng',
+          speech: pet.lastActionText || 'Tuyệt vời! +XP',
+          animCls: 'pet-anim-bounce',
+        };
+      }
+      if (isWeekend) {
+        return {
+          code: 'chill',
+          label: 'Nghỉ cuối tuần',
+          speech: 'Cuối tuần thư giãn nạp năng lượng nhé!',
+          animCls: 'pet-anim-float',
+        };
+      }
+      if (hasActivityToday) {
+        return {
+          code: 'focused',
+          label: 'Tập trung',
+          speech: 'Đang giữ nhịp làm việc rất tốt!',
+          animCls: 'pet-anim-float',
+        };
+      }
+      if (dt.getHours() >= 14) {
+        return {
+          code: 'sleepy',
+          label: 'Nhắc nhẹ',
+          speech: 'Hôm nay chưa tick việc nào nè...',
+          animCls: 'pet-anim-float',
+        };
+      }
+      return {
+        code: 'ready',
+        label: 'Sẵn sàng',
+        speech: 'Chinh phục mục tiêu hôm nay nào!',
+        animCls: 'pet-anim-float',
+      };
+    }
+
+    function awardPetXP(amount, reasonText) {
+      if (!state.pet) {
+        state.pet = {
+          name: 'Bông',
+          skin: 'fox',
+          xp: 0,
+          prestige: 0,
+          lastExcitedAt: 0,
+          lastActionText: '',
+          awardedWeeklyBonuses: {},
+        };
+      }
+      const beforeInfo = computePetLevelInfo(state.pet.xp);
+      state.pet.xp = Math.max(0, (Number(state.pet.xp) || 0) + amount);
+      state.pet.lastExcitedAt = Date.now();
+      state.pet.lastActionText = `+${amount} XP • ${reasonText}`;
+      const afterInfo = computePetLevelInfo(state.pet.xp);
+
+      if (afterInfo.level > beforeInfo.level) {
+        setTimeout(() => {
+          showToast(`🎉 ${state.pet.name} đã lên Cấp ${afterInfo.level} (${afterInfo.stage.title})!`, 'success');
+        }, 350);
+      }
+    }
+
+    function handleHabitCompletionPetXP(habit, dateStr) {
+      if (!habit.xpAwardedDates) habit.xpAwardedDates = {};
+      if (!habit.xpAwardedDates[dateStr]) {
+        habit.xpAwardedDates[dateStr] = true;
+        awardPetXP(10, 'Hoàn thành thói quen');
+      }
+      const today = getTodayStr();
+      if (dateStr === today && state.habits.length > 0) {
+        const allDoneToday = state.habits.every((h) => isHabitDoneOnDate(h, today));
+        const allBonusKey = `all_habits_${today}`;
+        if (allDoneToday && !state.pet.awardedWeeklyBonuses?.[allBonusKey]) {
+          if (!state.pet.awardedWeeklyBonuses) state.pet.awardedWeeklyBonuses = {};
+          state.pet.awardedWeeklyBonuses[allBonusKey] = true;
+          awardPetXP(30, '100% Habits trong ngày!');
+        }
+      }
+    }
+
+    function checkAndAwardWeeklyPetBonus() {
+      const workWeekDates = getWeekDates(0).slice(0, 5);
+      const weekKey = `week_${workWeekDates[0].dateStr}`;
+      if (state.pet?.awardedWeeklyBonuses?.[weekKey]) return;
+
+      const weekSet = new Set(workWeekDates.map((d) => d.dateStr));
+      const workTasksInWeek = state.tasks.filter((t) => {
+        if (t.category === 'personal') return false;
+        const dt = t.completed ? t.completedDate || t.deadline : t.deadline;
+        return dt && weekSet.has(dt);
+      });
+      if (workTasksInWeek.length < 3) return;
+      const doneCount = workTasksInWeek.filter((t) => t.completed).length;
+      if (doneCount / workTasksInWeek.length >= 0.8) {
+        if (!state.pet.awardedWeeklyBonuses) state.pet.awardedWeeklyBonuses = {};
+        state.pet.awardedWeeklyBonuses[weekKey] = true;
+        awardPetXP(50, 'Thưởng hiệu suất tuần ≥80%!');
+      }
+    }
+
+    function buildPetIllustrationSVG(skin, level, moodCode, prestige = 0) {
+      const isObsidian = prestige > 0;
+      const primary = isObsidian ? '#eab308' : '#6366f1';
+      const secondary = isObsidian ? '#1e293b' : '#10b981';
+
+      const moodOverlay =
+        moodCode === 'chill'
+          ? `<g>
+              <rect x="25" y="34" width="12" height="6" rx="2" fill="#0f172a" />
+              <rect x="43" y="34" width="12" height="6" rx="2" fill="#0f172a" />
+              <line x1="37" y1="36" x2="43" y2="36" stroke="#0f172a" stroke-width="2" />
+              <text x="58" y="20" font-size="9" font-weight="bold" fill="#0ea5e9">☀</text>
+            </g>`
+          : moodCode === 'excited'
+          ? `<g>
+              <text x="11" y="22" font-size="10" fill="#f59e0b">✦</text>
+              <text x="61" y="20" font-size="11" fill="#10b981">✦</text>
+            </g>`
+          : moodCode === 'sleepy'
+          ? `<g>
+              <text x="56" y="22" font-size="9" font-weight="bold" fill="#94a3b8">zZ</text>
+            </g>`
+          : '';
+
+      if (skin === 'bonsai') {
+        if (level < 5) {
+          return `
+            <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+              <ellipse cx="40" cy="62" rx="22" ry="4" fill="rgba(15,23,42,0.12)" />
+              <path d="M24 44 L56 44 L51 60 L29 60 Z" fill="#d97706" />
+              <rect x="22" y="40" width="36" height="5" rx="2" fill="#b45309" />
+              <circle cx="40" cy="36" r="6" fill="#10b981" />
+              <circle cx="40" cy="25" r="3" fill="#fbbf24" />
+              ${moodOverlay}
+            </svg>
+          `;
+        }
+        const hasFlowers = level >= 25;
+        const hasLanterns = level >= 50;
+        const isWorldTree = level >= 100;
+        return `
+          <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+            ${isWorldTree ? `<circle cx="40" cy="30" r="26" fill="rgba(250,204,21,0.18)" />` : ''}
+            <ellipse cx="40" cy="64" rx="22" ry="4" fill="rgba(15,23,42,0.12)" />
+            <path d="M25 50 L55 50 L50 63 L30 63 Z" fill="${isObsidian ? '#334155' : '#0284c7'}" />
+            <rect x="23" y="47" width="34" height="4" rx="2" fill="${isObsidian ? '#eab308' : '#0369a1'}" />
+            <path d="M40 48 Q35 38 41 30 Q45 24 38 18" stroke="#78350f" stroke-width="5" fill="none" stroke-linecap="round" />
+            <ellipse cx="27" cy="32" rx="12" ry="7" fill="#10b981" />
+            <ellipse cx="53" cy="29" rx="12" ry="7" fill="#059669" />
+            <ellipse cx="40" cy="20" rx="16" ry="9" fill="${isWorldTree ? '#34d399' : '#10b981'}" />
+            ${
+              hasFlowers
+                ? `<circle cx="24" cy="30" r="3" fill="#f472b6" />
+                   <circle cx="35" cy="17" r="3" fill="#fbbf24" />
+                   <circle cx="47" cy="19" r="3" fill="#f472b6" />
+                   <circle cx="56" cy="28" r="3" fill="#fbbf24" />`
+                : ''
+            }
+            ${
+              hasLanterns
+                ? `<rect x="18" y="37" width="5" height="7" rx="2" fill="#f59e0b" />
+                   <rect x="57" y="34" width="5" height="7" rx="2" fill="#f59e0b" />`
+                : ''
+            }
+            ${isWorldTree ? `<polygon points="40,4 42,9 47,9 43,12 44,17 40,14 36,17 37,12 33,9 38,9" fill="#fbbf24" />` : ''}
+            ${moodOverlay}
+          </svg>
+        `;
+      }
+
+      if (skin === 'striker') {
+        if (level < 5) {
+          return `
+            <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+              <ellipse cx="40" cy="63" rx="24" ry="4" fill="#10b981" opacity="0.35" />
+              <circle cx="40" cy="42" r="16" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" />
+              <polygon points="40,34 46,38 44,45 36,45 34,38" fill="#1e293b" />
+              <circle cx="35" cy="51" r="2.2" fill="#1e293b" />
+              <circle cx="45" cy="51" r="2.2" fill="#1e293b" />
+              ${moodOverlay}
+            </svg>
+          `;
+        }
+        const hasCapeOrTrophy = level >= 50;
+        const isBallonDor = level >= 100;
+        return `
+          <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+            ${level >= 75 ? `<circle cx="40" cy="36" r="28" fill="rgba(251,191,36,0.16)" />` : ''}
+            <ellipse cx="40" cy="65" rx="22" ry="3.5" fill="rgba(15,23,42,0.15)" />
+            <!-- Jersey -->
+            <rect x="29" y="43" width="22" height="14" rx="5" fill="${primary}" />
+            <text x="40" y="53" text-anchor="middle" font-size="8" font-weight="bold" fill="#ffffff">${level >= 75 ? '10' : '9'}</text>
+            <!-- Captain Armband (Lv.25+) -->
+            ${level >= 25 ? `<rect x="25" y="45" width="5" height="3.5" rx="1" fill="#fbbf24" />` : ''}
+            <!-- Head -->
+            <circle cx="40" cy="30" r="13" fill="#fde68a" />
+            <path d="M27 27 Q40 14 53 27 Z" fill="#1e293b" />
+            <!-- Eyes & Smile -->
+            <circle cx="35" cy="31" r="2" fill="#0f172a" />
+            <circle cx="45" cy="31" r="2" fill="#0f172a" />
+            <path d="M36 36 Q40 40 44 36" stroke="#0f172a" stroke-width="1.8" fill="none" stroke-linecap="round" />
+            <!-- Football / Trophy -->
+            <circle cx="60" cy="54" r="7" fill="${hasCapeOrTrophy ? '#f97316' : '#ffffff'}" stroke="#1e293b" stroke-width="1.8" />
+            ${
+              hasCapeOrTrophy
+                ? `<path d="M16 42 L23 42 L21 50 L18 50 Z" fill="#fbbf24" />
+                   <rect x="17" y="50" width="5" height="4" fill="#d97706" />`
+                : ''
+            }
+            ${isBallonDor ? `<circle cx="20" cy="36" r="5" fill="#fbbf24" stroke="#b45309" stroke-width="1.2" />` : ''}
+            ${moodOverlay}
+          </svg>
+        `;
+      }
+
+      // Default Skin: Cyber Fox ('fox')
+      if (level < 5) {
+        return `
+          <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+            <ellipse cx="40" cy="64" rx="20" ry="3.5" fill="rgba(15,23,42,0.14)" />
+            <ellipse cx="40" cy="41" rx="16" ry="20" fill="#f8fafc" stroke="${primary}" stroke-width="2.5" />
+            <path d="M26 39 L34 43 L41 37 L48 43 L54 39" stroke="${primary}" stroke-width="2" fill="none" />
+            <circle cx="35" cy="33" r="2" fill="#4f46e5" />
+            <circle cx="45" cy="33" r="2" fill="#4f46e5" />
+            <circle cx="40" cy="51" r="3" fill="${secondary}" />
+            ${moodOverlay}
+          </svg>
+        `;
+      }
+
+      const hasVisor = level >= 10 && moodCode !== 'chill';
+      const hasCape = level >= 25;
+      const hasMultiTails = level >= 50;
+      const hasHalo = level >= 75;
+      const hasCrown = level >= 100;
+
+      return `
+        <svg viewBox="0 0 80 72" class="w-16 h-14 mx-auto">
+          ${hasHalo ? `<circle cx="40" cy="34" r="25" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 3" />` : ''}
+          <ellipse cx="40" cy="65" rx="22" ry="3.5" fill="rgba(15,23,42,0.15)" />
+          <!-- Multi-tails (Lv.50+ / Lv.100+) -->
+          ${
+            hasMultiTails
+              ? `<path d="M24 55 Q8 42 15 28 Q24 38 28 50" fill="#fb923c" />
+                 <path d="M56 55 Q72 42 65 28 Q56 38 52 50" fill="#fb923c" />`
+              : `<path d="M52 56 Q67 48 62 36 Q55 43 50 52" fill="#f97316" />`
+          }
+          <!-- Energy Cape (Lv.25+) -->
+          ${hasCape ? `<path d="M26 44 L19 60 L61 60 L54 44 Z" fill="${primary}" opacity="0.85" />` : ''}
+          <!-- Fox Body -->
+          <ellipse cx="40" cy="53" rx="12" ry="10" fill="#f97316" />
+          <ellipse cx="40" cy="54" rx="7" ry="7" fill="#fff7ed" />
+          <!-- Ears -->
+          <polygon points="24,29 22,12 35,23" fill="#ea580c" />
+          <polygon points="56,29 58,12 45,23" fill="#ea580c" />
+          <!-- Head -->
+          <ellipse cx="40" cy="34" rx="16" ry="13" fill="#f97316" />
+          <path d="M24 35 Q32 45 40 46 Q48 45 56 35 Q48 39 40 37 Q32 39 24 35 Z" fill="#ffffff" />
+          <!-- Eyes & Nose -->
+          <circle cx="34" cy="33" r="2.2" fill="#0f172a" />
+          <circle cx="46" cy="33" r="2.2" fill="#0f172a" />
+          <circle cx="40" cy="39" r="2.2" fill="#0f172a" />
+          <!-- AR Visor (Lv.10+) -->
+          ${hasVisor ? `<rect x="27" y="30" width="26" height="6" rx="3" fill="#38bdf8" opacity="0.45" stroke="#0284c7" stroke-width="1.2" />` : ''}
+          <!-- Cosmic Crown (Lv.100+) -->
+          ${hasCrown ? `<polygon points="31,19 34,11 40,16 46,11 49,19" fill="#fbbf24" stroke="#b45309" stroke-width="1" />` : ''}
+          ${moodOverlay}
+        </svg>
+      `;
+    }
+
+    function renderSidebarFocusPet() {
+      const slot = document.getElementById('sidebar-focus-pet-slot');
+      if (!slot) return;
+      const pet = state.pet || { name: 'Bông', skin: 'fox', xp: 0, prestige: 0 };
+      const info = computePetLevelInfo(pet.xp);
+      const mood = getPetMoodState();
+      const prestigeStars = pet.prestige > 0 ? `★${pet.prestige}` : '';
+
+      slot.innerHTML = `
+        <div
+          onclick="interactWithFocusPet()"
+          title="Chạm để tương tác, đổi Skin hoặc xem lộ trình 100 cấp"
+          class="cursor-pointer rounded-2xl border p-3 transition hover:shadow-sm ${info.stage.frameCls}"
+        >
+          <div class="flex items-center justify-between gap-1.5 mb-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${info.stage.badgeCls}">
+                Lv.${info.level}
+              </span>
+              <span class="text-xs font-extrabold truncate text-slate-800 dark:text-slate-100">
+                ${escapeHTML(pet.name)}
+              </span>
+              ${prestigeStars ? `<span class="text-[10px] font-extrabold text-amber-500">${prestigeStars}</span>` : ''}
+            </div>
+            <span class="text-[10px] font-bold text-slate-400 shrink-0">${info.stage.title}</span>
+          </div>
+
+          <div class="py-0.5 ${mood.animCls}">
+            ${buildPetIllustrationSVG(pet.skin, info.level, mood.code, pet.prestige)}
+          </div>
+
+          <p class="text-[11px] text-center font-medium text-slate-600 dark:text-slate-300 line-clamp-1 mt-0.5">
+            "${escapeHTML(mood.speech)}"
+          </p>
+
+          <div class="mt-2 space-y-1">
+            <div class="w-full h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all duration-300" style="width: ${info.progressPct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 tabular-nums">
+              <span>${mood.label}</span>
+              <span>${info.currentLevelXp}/${info.nextLevelXp} XP</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOverviewFocusPetStrip() {
+      const pet = state.pet || { name: 'Bông', skin: 'fox', xp: 0, prestige: 0 };
+      const info = computePetLevelInfo(pet.xp);
+      const mood = getPetMoodState();
+      const skinMeta = PET_SKINS_META[pet.skin] || PET_SKINS_META.fox;
+
+      return `
+        <div
+          onclick="interactWithFocusPet()"
+          class="cursor-pointer p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition hover:shadow-xs ${info.stage.frameCls}"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-11 shrink-0 ${mood.animCls}">
+              ${buildPetIllustrationSVG(pet.skin, info.level, mood.code, pet.prestige)}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${info.stage.badgeCls}">
+                  Lv.${info.level} • ${info.stage.title}
+                </span>
+                <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${escapeHTML(pet.name)}</span>
+                <span class="text-[11px] text-slate-400">(${skinMeta.icon} ${skinMeta.label})</span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">"${escapeHTML(mood.speech)}"</p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${info.currentLevelXp}/${info.nextLevelXp} XP</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Chạm để mở →</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function interactWithFocusPet() {
+      openFocusPetModal();
+    }
+
+    function openFocusPetModal() {
+      const pet = state.pet || { name: 'Bông', skin: 'fox', xp: 0, prestige: 0 };
+      const info = computePetLevelInfo(pet.xp);
+      const mood = getPetMoodState();
+      const currentSkin = pet.skin || 'fox';
+
+      openModal(
+        `
+        <div class="p-5 sm:p-6 max-h-[90vh] overflow-y-auto space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${info.stage.badgeCls}">
+                Cấp ${info.level} • ${info.stage.title}
+              </span>
+              ${pet.prestige > 0 ? `<span class="text-xs font-extrabold text-amber-500">★ Prestige ${pet.prestige}</span>` : ''}
+            </div>
+            <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Showcase Box -->
+          <div class="p-4 rounded-2xl border text-center space-y-2 ${info.stage.frameCls}">
+            <div class="${mood.animCls} py-1">
+              ${buildPetIllustrationSVG(currentSkin, info.level, mood.code, pet.prestige)}
+            </div>
+            <div class="text-sm font-extrabold text-slate-800 dark:text-white">${escapeHTML(pet.name)}</div>
+            <p class="text-xs text-slate-600 dark:text-slate-300">"${escapeHTML(mood.speech)}"</p>
+            <div class="max-w-xs mx-auto pt-1 space-y-1">
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full" style="width: ${info.progressPct}%"></div>
+              </div>
+              <div class="flex justify-between text-[11px] font-bold text-slate-500 tabular-nums">
+                <span>Tổng tích lũy: ${pet.xp.toLocaleString('vi-VN')} XP</span>
+                <span>${info.currentLevelXp}/${info.nextLevelXp} XP</span>
+              </div>
+            </div>
+            ${
+              info.level >= 100
+                ? `<div class="pt-2">
+                    <button onclick="triggerPetPrestigeRebirth()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-extrabold shadow-xs">
+                      ★ Tái sinh Prestige (Nhận huy hiệu Sao Vàng)
+                    </button>
+                  </div>`
+                : ''
+            }
+          </div>
+
+          <!-- Rename & Switch Skin -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Tên linh vật</label>
+              <div class="flex gap-1.5">
+                <input id="pet-rename-input" type="text" maxlength="20" value="${escapeHTML(pet.name)}" class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+                <button onclick="saveFocusPetName()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Lưu</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Chủ đề giao diện (Giữ nguyên XP)</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${Object.entries(PET_SKINS_META)
+                  .map(
+                    ([key, meta]) => `
+                    <button
+                      onclick="switchFocusPetSkin('${key}')"
+                      class="py-1.5 px-2 rounded-xl border text-[11px] font-bold transition ${
+                        currentSkin === key
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }"
+                    >
+                      ${meta.icon} ${meta.label.split(' ')[1] || meta.label}
+                    </button>
+                  `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- 7-Stage Evolution Roadmap (Lv.1 -> 10 -> 25 -> 50 -> 75 -> 100) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Lộ trình Tiến hóa 100 Cấp</span>
+              <span class="text-[11px] text-slate-400">Không phạt streak • Nghỉ T7–CN</span>
+            </div>
+            <div class="space-y-1.5">
+              ${PET_EVOLUTION_STAGES.map((st) => {
+                const unlocked = info.level >= st.minLv;
+                const isCurrent = info.level >= st.minLv && info.level <= st.maxLv;
+                return `
+                  <div class="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                    isCurrent
+                      ? 'border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30'
+                      : unlocked
+                      ? 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900'
+                      : 'border-slate-100 dark:border-slate-800/60 bg-slate-50/60 dark:bg-slate-900/40 opacity-60'
+                  }">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.2 rounded text-[10px] font-extrabold ${st.badgeCls}">
+                          ${st.minLv === 100 ? 'Lv.100+' : `Lv.${st.minLv}–${st.maxLv}`}
+                        </span>
+                        <span class="font-bold">${st.title}</span>
+                        ${isCurrent ? `<span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">(Hiện tại)</span>` : ''}
+                      </div>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        ${escapeHTML(st.desc[currentSkin] || st.desc.fox)}
+                      </p>
+                    </div>
+                    <span class="text-xs font-bold shrink-0 ${unlocked ? 'text-emerald-500' : 'text-slate-400'}">
+                      ${unlocked ? '✓' : '🔒'}
+                    </span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `,
+        'max-w-lg'
+      );
+    }
+
+    function saveFocusPetName() {
+      const val = document.getElementById('pet-rename-input')?.value.trim();
+      if (!val) return;
+      state.pet.name = val;
+      saveState();
+      renderApp();
+      openFocusPetModal();
+      showToast(`Đã đổi tên thành "${val}"`, 'success');
+    }
+
+    function switchFocusPetSkin(skinKey) {
+      if (!PET_SKINS_META[skinKey]) return;
+      state.pet.skin = skinKey;
+      state.pet.lastExcitedAt = Date.now();
+      state.pet.lastActionText = `Đổi sang ${PET_SKINS_META[skinKey].label}!`;
+      saveState();
+      renderApp();
+      openFocusPetModal();
+    }
+
+    function triggerPetPrestigeRebirth() {
+      const info = computePetLevelInfo(state.pet?.xp || 0);
+      if (info.level < 100) return;
+      state.pet.prestige = (Number(state.pet.prestige) || 0) + 1;
+      state.pet.xp = 0;
+      state.pet.lastExcitedAt = Date.now();
+      state.pet.lastActionText = `Tái sinh ★ Prestige ${state.pet.prestige}!`;
+      saveState();
+      renderApp();
+      openFocusPetModal();
+      showToast(`Chúc mừng đạt ★ Prestige ${state.pet.prestige}!`, 'success');
+    }
+
+    // =========================================================================
+    // 11. MAIN RENDER ORCHESTRATOR, PWA MANIFEST & BOOTSTRAP
     // =========================================================================
     function getFinanceCellRaw(row, year, monthIdx) {
       return row.values?.[year]?.[monthIdx] ?? null;
