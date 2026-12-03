@@ -267,21 +267,18 @@
 
   <script>
     // =========================================================================
-    // 0. GITHUB PAGES SELF-HOST CONFIG
-    // Dán firebaseConfig của bạn và đặt tên kho dữ liệu riêng (DEFAULT_SYNC_VAULT)
-    // để mọi thiết bị (Điện thoại, Laptop) mở link là tự động đồng bộ realtime!
+    // 0. GITHUB PAGES SELF-HOST CONFIG (PRE-CONFIGURED FOR QUANGNX-HUB)
     // =========================================================================
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDJm9-t-9bs5AKVA_0psJanNdZL7M7M_qM",
-  authDomain: "quangnx-hub.firebaseapp.com",
-  projectId: "quangnx-hub",
-  storageBucket: "quangnx-hub.firebasestorage.app",
-  messagingSenderId: "291842426314",
-  appId: "1:291842426314:web:bea30a9e6f12ce3270bb33",
-  measurementId: "G-MTF5H68MF4"
-};
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDJm9-t-9bs5AKVA_0psJanNdZL7M7M_qM",
+      authDomain: "quangnx-hub.firebaseapp.com",
+      projectId: "quangnx-hub",
+      storageBucket: "quangnx-hub.firebasestorage.app",
+      messagingSenderId: "291842426314",
+      appId: "1:291842426314:web:bea30a9e6f12ce3270bb33",
+      measurementId: "G-MTF5H68MF4"
+    };
     const DEFAULT_SYNC_VAULT = 'quangnx-hub';
-
 
     // =========================================================================
     // 1. DATE, FORMATTING & COLOR CONSTANTS / HELPERS
@@ -859,6 +856,40 @@ const DEFAULT_FIREBASE_CONFIG = {
       };
     }
 
+    function normalizeMergedState(base, incoming) {
+      const merged = { ...base, ...(incoming || {}) };
+      if (Array.isArray(merged.tasks)) {
+        merged.tasks = merged.tasks.map((t) => ({
+          subtasks: [],
+          category: 'work',
+          project: '',
+          priority: false,
+          completed: false,
+          completedDate: null,
+          ...t,
+          subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
+        }));
+      }
+      if (Array.isArray(merged.habits)) {
+        merged.habits = merged.habits.map((h) => ({
+          type: 'yesno',
+          target: 1,
+          unit: 'lần',
+          color: 'emerald',
+          logs: {},
+          ...h,
+          logs: h.logs && typeof h.logs === 'object' ? h.logs : {},
+        }));
+      }
+      if (!Array.isArray(merged.financeRows) || merged.financeRows.length === 0) {
+        merged.financeRows = base.financeRows;
+      }
+      if (!Array.isArray(merged.wishlist)) {
+        merged.wishlist = base.wishlist;
+      }
+      return merged;
+    }
+
     let state = createDemoState();
     let inlineEditingCell = null;
     window.habitTouchStartX = 0;
@@ -913,7 +944,7 @@ const DEFAULT_FIREBASE_CONFIG = {
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
-            state = { ...createDemoState(), ...parsed };
+            state = normalizeMergedState(createDemoState(), parsed);
           }
         }
         const savedVault = localStorage.getItem(VAULT_STORAGE_KEY);
@@ -1064,12 +1095,11 @@ const DEFAULT_FIREBASE_CONFIG = {
               const keepTab = state.activeTab;
               const keepDark = state.darkMode;
               isApplyingRemoteSnapshot = true;
-              state = {
-                ...createDemoState(),
+              state = normalizeMergedState(createDemoState(), {
                 ...remoteObj,
                 activeTab: keepTab,
                 darkMode: keepDark,
-              };
+              });
               try {
                 localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(state));
               } catch (e) {}
@@ -1201,7 +1231,7 @@ const DEFAULT_FIREBASE_CONFIG = {
         try {
           const imported = JSON.parse(e.target.result);
           if (imported && typeof imported === 'object') {
-            state = { ...createDemoState(), ...imported };
+            state = normalizeMergedState(createDemoState(), imported);
             saveState();
             renderApp();
             closeModal();
